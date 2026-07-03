@@ -2,6 +2,8 @@
 
 # codex-orchestrator
 
+> 📖 这套纪律的 harness 无关核心（证据四级制、派发契约、验收铁律、ORC 反模式表）在 [orchestration-playbook](https://github.com/indiekitai/orchestration-playbook)。本仓库是 Codex App 适配层。
+
 **面向真实代码仓库的 Codex App 优先 Loop Engineering 工程控制层。**
 
 Loop Engineering 是一套工程方法：把目标、状态、反馈、审查和退出条件放进 Agent

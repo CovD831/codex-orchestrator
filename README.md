@@ -2,6 +2,8 @@
 
 # codex-orchestrator
 
+> 📖 The harness-agnostic core of this discipline — evidence levels, dispatch contract, acceptance rules, ORC anti-patterns — lives in [orchestration-playbook](https://github.com/indiekitai/orchestration-playbook). This repo is the Codex App adapter.
+
 **A Codex App-first engineering harness for Loop Engineering in real
 repositories.**
 
