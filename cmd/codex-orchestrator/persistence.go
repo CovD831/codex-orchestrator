@@ -1,0 +1,414 @@
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+)
+
+func writeJSON(path string, value any) error {
+	target := expandPath(path)
+	dir := filepath.Dir(target)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	data, err := json.MarshalIndent(value, "", "  ")
+	if err != nil {
+		return err
+	}
+	data = append(data, '\n')
+	tmp, err := os.CreateTemp(dir, "."+filepath.Base(target)+".tmp-*")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	cleanup := true
+	defer func() {
+		if cleanup {
+			_ = os.Remove(tmpName)
+		}
+	}()
+	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Chmod(0o644); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := os.Rename(tmpName, target); err != nil {
+		return err
+	}
+	cleanup = false
+	return nil
+}
+
+func writeText(path string, value string) error {
+	target := expandPath(path)
+	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+		return err
+	}
+	if !strings.HasSuffix(value, "\n") {
+		value += "\n"
+	}
+	return os.WriteFile(target, []byte(value), 0o644)
+}
+
+func writeTextIfMissing(path string, value string, force bool) (bool, error) {
+	target := expandPath(path)
+	if _, err := os.Stat(target); err == nil && !force {
+		return false, nil
+	} else if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return false, err
+	}
+	if err := writeText(target, value); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+func writeStarterTemplates(projectRoot string, force bool) ([]string, []string, error) {
+	stateDir := filepath.Join(projectRoot, defaultStateDir)
+	templates := map[string]string{
+		filepath.Join(stateDir, "orchestration-policy.md"):                      starterOrchestrationPolicyTemplate(),
+		filepath.Join(stateDir, "package-plan.md"):                              starterPackagePlanTemplate(),
+		filepath.Join(stateDir, "project-map.md"):                               starterProjectMapTemplate(),
+		filepath.Join(stateDir, "thread-map.md"):                                starterThreadMapTemplate(),
+		filepath.Join(stateDir, "pulse-threads.md"):                             starterPulseThreadsTemplate(),
+		filepath.Join(stateDir, "concepts.md"):                                  starterConceptsTemplate(),
+		filepath.Join(stateDir, "inbox.md"):                                     starterInboxTemplate(),
+		filepath.Join(stateDir, "packages", "example-package", "spec.md"):       packageSpecTemplate("example-package"),
+		filepath.Join(stateDir, "packages", "example-package", "evaluation.md"): packageEvaluationMatrixTemplate("example-package"),
+	}
+	paths := make([]string, 0, len(templates))
+	for path := range templates {
+		paths = append(paths, path)
+	}
+	sort.Strings(paths)
+	created := []string{}
+	skipped := []string{}
+	for _, path := range paths {
+		ok, err := writeTextIfMissing(path, templates[path], force)
+		if err != nil {
+			return created, skipped, err
+		}
+		if ok {
+			created = append(created, path)
+		} else {
+			skipped = append(skipped, path)
+		}
+	}
+	return created, skipped, nil
+}
+
+func starterOrchestrationPolicyTemplate() string {
+	return `# codex-orchestrator Project Policy
+
+Evidence label: local/static until direct runtime evidence is explicitly collected.
+
+## Operating Mode
+
+- dispatchMode: active | drain | paused
+- maxConcurrency: 2 by default
+- continuous monitor: use one generic Codex App heartbeat; do not rewrite it for every worker
+- no foreground sleep/long polling in the orchestrator turn
+
+## Maker / Checker
+
+- Workers are makers: they may edit, test, self-review, and commit only inside their task branch.
+- The project orchestrator and helper routine reports are checkers: they review diff, gates, evidence, boundaries, and stop conditions before merge.
+- A worker self-report is never acceptance by itself.
+
+## Product Lane
+
+Current package lane:
+
+Reason this package matters:
+
+Do not dispatch unrelated filler work just because a concurrency slot is free.
+
+## Boundaries
+
+Never treat local/static/proxy evidence as direct runtime, production, device, payment, provider, or hardware proof.
+
+List project-specific no-go zones here:
+
+- TBD
+
+## Closeout
+
+For each worker, review diff, allowed/forbidden paths, gates, docs/reviews, evidence labels, and self-review before merge.
+After a package closes, run pack status / pack acceptance and record whether external review was required, imported, skipped, or blocked.
+`
+}
+
+func starterPackagePlanTemplate() string {
+	return `# Feature Package Plan
+
+Use this file to keep orchestration readable as a product/module lane instead of a pile of unrelated tasks.
+
+## Package
+
+- packageId:
+- outcome:
+- current evidence: local | proxy | direct | blocked
+- blockers:
+- unattended-safe work:
+- human-required work:
+- shared contract / DB / proto / API risk:
+- stop condition:
+- max iterations / review budget:
+- checker:
+
+## Worker Queue
+
+| Order | Worker | Purpose | Allowed paths | Forbidden paths | Gates | Evidence label | Stop condition |
+|---|---|---|---|---|---|---|---|
+| 1 |  |  |  |  |  | local/static |  |
+
+## Closeout Criteria
+
+- TBD
+
+## External Review
+
+- review required: yes/no
+- reviewer:
+- imported report:
+- decision:
+`
+}
+
+func starterProjectMapTemplate() string {
+	return `# Project Map
+
+This is a local/static orientation map for Codex App-first orchestration.
+
+## Source Of Truth
+
+- progress / roadmap:
+- architecture docs:
+- module rules:
+- review artifacts:
+
+## Main Modules
+
+| Module | Path | Owner / boundary | Common gates |
+|---|---|---|---|
+|  |  |  |  |
+
+## External Dependencies
+
+- hardware:
+- payment/provider:
+- deploy/pre/prod:
+- human-operated steps:
+
+## Notes For Workers
+
+- Workers submit commits only on their branch.
+- Workers do not merge, push, cleanup, or launch subagents.
+- Workers record evidence labels honestly.
+`
+}
+
+func starterThreadMapTemplate() string {
+	return `# Thread Map
+
+This is a local/static map of long-lived Codex App threads for an orchestration
+workspace. It is not a task ledger and it is not proof that a heartbeat or
+thread-to-thread handoff ran.
+
+## Roles
+
+| Role | Thread name | Thread id | Purpose | Can dispatch? | Can merge/push? | Notes |
+|---|---|---|---|---|---|---|
+| Router |  |  | Decides which thread owns new input and routes summaries. | no | no | Should not implement worker tasks. |
+| Inbox |  |  | Collects user feedback, issues, external reviews, and pulse outputs. | no | no | Keeps raw input separate from task execution. |
+| Project Orchestrator |  |  | Owns repo truth, ledger, worker dispatch, review, merge, push, cleanup. | yes | yes | One project/package lane at a time. |
+| Pulse |  |  | Recurring read-only status checks. | no | no | Use generic heartbeat prompts. |
+| Log |  |  | Long-running journal or decision log. | no | no | Append summaries, not raw dumps. |
+
+## Routing Rules
+
+- Router threads classify and forward context; they do not edit code, merge,
+  push, deploy, or clean worktrees.
+- Inbox threads collect untriaged material; they do not dispatch workers.
+- Pulse threads read status and report gaps; they do not replace project
+  orchestrators.
+- Project orchestrators remain responsible for ledger truth, worker lifecycle,
+  gates, evidence labels, merge/push/cleanup, and package closeout.
+
+## Current Topology
+
+- active project orchestrator:
+- active pulse / monitor:
+- inbox / feedback thread:
+- router:
+- retired / archived threads:
+
+## Evidence Boundary
+
+Thread-map entries are local/static coordination notes. Confirm live thread ids,
+automations, and recent messages before acting on them.
+`
+}
+
+func starterPulseThreadsTemplate() string {
+	return `# Pulse / Inbox / Router Thread Templates
+
+These are reusable Codex App-first prompt shapes inspired by durable
+Pulse/Log/Inbox/Router thread workflows. Keep prompts generic and put changing
+task state in the ledger/status files, not in the automation prompt.
+
+## Project Pulse
+
+Purpose: recurring read-only status check for one repository.
+
+~~~text
+Read repo truth, .codex-orchestrator/ledger.json, status artifacts, worktrees,
+and current automations. Report only material changes: completed-unreviewed
+work, blockers, missed heartbeat gaps, stale setup, cleanup residuals, or
+evidence-label risks. Do not dispatch, merge, push, delete worktrees, or edit
+code unless explicitly acting as the project orchestrator.
+~~~
+
+## Inbox Thread
+
+Purpose: collect incoming user feedback, GitHub issues, external reviews, and
+project-run observations.
+
+~~~text
+Collect and classify new input. For each item, record source, affected project,
+suggested owner thread, evidence label, and whether it is actionable now,
+blocked, duplicate, or needs routing. Do not implement or dispatch directly.
+~~~
+
+## Router Thread
+
+Purpose: choose the right owner thread and create compact handoff prompts.
+
+~~~text
+Read the thread map, project map, concepts library, inbox, and current status.
+Classify this input. Decide whether it belongs to the project orchestrator,
+inbox, pulse, release, docs, research, or concept-library thread. Produce a
+short handoff prompt with boundaries and evidence labels. Do not edit code,
+merge, push, deploy, or clean worktrees.
+~~~
+
+## Log Thread
+
+Purpose: maintain a human-readable operating journal.
+
+~~~text
+Append a short dated summary of decisions, package progress, release events,
+open questions, and blocked proof. Link to ledger/status/review artifacts
+instead of copying raw logs.
+~~~
+
+## Boundaries
+
+- Pulse, Inbox, Router, and Log threads are coordination roles.
+- Only the Project Orchestrator owns worker dispatch and closeout unless the
+  user explicitly authorizes a different thread.
+- A thread map is local/static evidence. Verify live thread state before taking
+  irreversible action.
+`
+}
+
+func starterConceptsTemplate() string {
+	return `# Concepts
+
+This is a local/static concept library for Codex App-first orchestration. It is
+not a source of direct runtime, production, provider, device, or customer proof.
+Use it to keep stable project knowledge out of compressed chat memory.
+
+## Glossary
+
+| Term | Meaning | Source / owner | Notes |
+|---|---|---|---|
+|  |  |  |  |
+
+## Stable Rules
+
+- TBD
+
+## Decisions Already Made
+
+| Date | Decision | Why | Revisit when |
+|---|---|---|---|
+|  |  |  |  |
+
+## Historical Pitfalls
+
+- TBD
+
+## Blocked / Owner-Gated Concepts
+
+| Concept | Blocker | Evidence label | Next human input |
+|---|---|---|---|
+|  |  | blocked |  |
+
+## Source Docs To Read First
+
+- TBD
+
+## Open Questions
+
+- TBD
+`
+}
+
+func starterInboxTemplate() string {
+	return `# Inbox
+
+This is a local/static intake surface for issues, user feedback, external
+reviews, pulse outputs, and project-run observations before they become
+orchestrated tasks. It is not a worker queue and it is not proof that a task
+was dispatched.
+
+## Intake
+
+| Date | Source | Summary | Suggested owner | Package / task | Status | Evidence | Next action |
+|---|---|---|---|---|---|---|---|
+|  |  |  | Router |  | untriaged | local/static | classify |
+
+## Routing Rules
+
+- Inbox items stay unexecuted until a Project Orchestrator turns them into a
+  bounded package or worker contract.
+- Router threads may classify and hand off inbox items, but they must not
+  implement code, dispatch workers, merge, push, deploy, or clean worktrees.
+- Keep external reviews and social feedback separate from repo truth until a
+  reviewer confirms the claim against local code or docs.
+
+## Archive
+
+- TBD
+`
+}
+
+func appendEvent(path string, event map[string]any) error {
+	target := expandPath(path)
+	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+		return err
+	}
+	data, err := json.Marshal(event)
+	if err != nil {
+		return err
+	}
+	data = append(data, '\n')
+	f, err := os.OpenFile(target, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	_, err = f.Write(data)
+	return err
+}
