@@ -60,6 +60,20 @@ harness 真正要做的是，把一个项目里“什么算对”变成 Agent �
 支付、provider、生产环境、硬件或 owner 授权，codex-orchestrator 可以准备和跟踪安全部分，
 但应该在边界处停下，而不是假装自己有授权。
 
+## 先选最小的 loop
+
+不是每个任务都应该上完整编排。先选能给出清楚停止条件的最小原语：
+
+| 工作形态 | 更合适的 loop |
+|---|---|
+| 小改动、解释、单文件 bugfix | 普通 Codex 一轮对话 |
+| 需要反复尝试、但完成标准可量化 | 带明确成功/停止条件的 goal 式循环 |
+| 定期检查外部状态，比如 PR 评论或 CI | heartbeat / schedule 式监控 |
+| 多 session、多分支、需要审查、合并、推送和清理 | `codex-orchestrator` |
+
+完整 harness 主要服务最后一种情况：持久状态、隔离 worker、证据标签、review pack、
+合并纪律和现场清理。如果更简单的 loop 能安全完成，就不要过度编排。
+
 ## 它包含什么
 
 - **Codex skill**：安装到 `~/.codex/skills/codex-orchestrator`，作为 Codex App 的

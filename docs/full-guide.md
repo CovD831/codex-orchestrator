@@ -134,6 +134,24 @@ Codex App skill name, and helper CLI name.
 The goal is not to own the whole agent runtime. The goal is to make Codex App
 orchestration repeatable, inspectable, and safe enough for real project work.
 
+## Choosing The Right Loop Primitive
+
+`codex-orchestrator` is intentionally not the default answer for every coding
+task. A useful loop should be only as large as the work requires:
+
+| Work shape | Good default | Why |
+|------------|--------------|-----|
+| Short, bounded edit or explanation | One normal Codex turn | The overhead of ledgers, workers, and review packs is not worth it. |
+| Iterative task with objective success criteria | Goal-style loop | The model can keep trying until tests, scores, or explicit criteria pass. |
+| Repeated external check | Heartbeat or scheduled monitor | The prompt stays stable while inputs change over time. |
+| Feature package with multiple branches and review/merge/cleanup | `codex-orchestrator` | The value is durable state, worktree isolation, review discipline, and evidence labels. |
+
+This mirrors the practical loop hierarchy used by modern coding agents: begin
+with a manual turn, move to a goal when the stop condition is measurable, use
+a heartbeat when the trigger is time or external state, and reserve
+orchestration for multi-session engineering work. The harness should reduce
+coordination risk, not add ceremony to small tasks.
+
 ## Related Projects
 
 - [indiekitai/claude-orchestrator](https://github.com/indiekitai/claude-orchestrator):

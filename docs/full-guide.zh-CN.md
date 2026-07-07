@@ -117,6 +117,22 @@ Codex 会读取本仓库，按需安装 Codex App skill，判断当前项目是�
 它不试图接管整个 Agent 运行时。目标是让 Codex App 编排变得可重复、可检查，并且
 足够安全地用于真实项目。
 
+## 选择合适的 loop 原语
+
+`codex-orchestrator` 不是所有 coding task 的默认答案。一个有用的 loop 应该只做到
+任务需要的复杂度：
+
+| 工作形态 | 默认选择 | 原因 |
+|----------|----------|------|
+| 短小、有边界的修改或解释 | 普通 Codex 一轮对话 | ledger、worker、review pack 的成本不值得。 |
+| 有客观成功标准的迭代任务 | goal 式循环 | 可以围绕测试、分数或明确条件反复尝试。 |
+| 重复检查外部状态 | heartbeat 或 schedule 式监控 | prompt 基本不变，只是输入随时间变化。 |
+| 多分支、多 worker、需要审查/合并/清理的功能包 | `codex-orchestrator` | 价值在持久状态、worktree 隔离、审查纪律和证据标签。 |
+
+这和现代 coding agent 的实际 loop 层级一致：先用普通回合；当停止条件可量化时用
+goal；当触发条件来自时间或外部状态时用 heartbeat；只有多 session 工程工作才上完整
+编排。harness 应该降低协调风险，而不是给小任务增加仪式感。
+
 ## 相关项目
 
 - [indiekitai/claude-orchestrator](https://github.com/indiekitai/claude-orchestrator)：

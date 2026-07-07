@@ -22,6 +22,9 @@ more features.
 - 马东锡 NLP, [Context Is A Projection](https://x.com/dongxi_nlp/status/2066991890348572950)
 - Anatoli Kopadze, [Loops explained: Claude, GPT, Mira and what actually works](https://x.com/AnatoliKopadze/status/2068328135611822149)
 - Yage AI, [Loop Engineering: Senior Manager](https://yage.ai/share/loop-engineering-senior-manager-20260630.html)
+- Delba de Oliveira / Claude Code team, "Loops 101" summary via
+  [ClaudeDevs](https://x.com/ClaudeDevs/status/2074208949205881033) and the
+  Chinese translation "Claude Code 官方：loops 入门" (陆三金, 2026-07-07).
 - Circulating "LOOPS.md: Field Notes on Agents That Run for Days" image /
   excerpts, treated as unverified-source field notes unless linked to an
   original author publication. Useful confirmed secondary references:
@@ -86,6 +89,33 @@ Key takeaways from the provided transcript:
   world into the prompt.
 - The future shape is many longer-running agents, not one short synchronous
   session. The user interface for coordinating them will likely change.
+
+## What The Claude Code Loops Primer Adds
+
+The Claude Code loops primer is useful because it makes a hierarchy explicit:
+do not start with the most powerful orchestration pattern. Pick the smallest
+loop primitive that matches the work:
+
+- ordinary turn-based loops for short manual tasks;
+- goal-style loops when success and stop conditions are measurable;
+- time-based loops or schedules when the same prompt should respond to changing
+  external inputs;
+- proactive long-running loops only for repeated, well-bounded workflows.
+
+The direct implication for this project is product discipline. `codex-orchestrator`
+should present itself as the multi-session engineering loop, not as the default
+answer for every coding task. The README should keep saying that small edits,
+single-file fixes, and vague "make this better" requests do not need the full
+harness. The full harness earns its cost only when durable state, isolated
+worktrees, evidence labels, review-before-merge, and cleanup reduce real
+coordination risk.
+
+The primer also reinforces two existing rules:
+
+- encode verification into skills and project rules so workers can check their
+  own work before handoff;
+- turn repeated failures into durable rules, evals, or routines instead of only
+  correcting one worker.
 
 ## What Addy's Article Adds
 

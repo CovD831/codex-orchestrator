@@ -72,6 +72,22 @@ production, hardware, or owner authorization, codex-orchestrator can prepare and
 track the safe parts, but it should stop at the boundary instead of pretending
 to have authority.
 
+## Choose The Smallest Loop
+
+Not every task deserves a full orchestration loop. Start with the smallest
+primitive that gives you a clear stop condition:
+
+| Work shape | Better loop |
+|---|---|
+| Small edit, explanation, or one-file fix | One ordinary Codex turn |
+| Iterative task with a measurable finish line | A goal-style loop with explicit success and stop criteria |
+| Periodic external check, such as PR comments or CI | A heartbeat/scheduled monitor |
+| Multi-session feature work with branches to review, merge, push, and clean | `codex-orchestrator` |
+
+The full harness is for the last row: durable state, isolated workers,
+evidence labels, review packs, merge discipline, and cleanup. If a simpler loop
+can finish the job safely, use the simpler loop.
+
 ## What It Includes
 
 - **Codex skill**: installed into `~/.codex/skills/codex-orchestrator`, used by
