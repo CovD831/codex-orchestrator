@@ -102,7 +102,8 @@ can finish the job safely, use the simpler loop.
 The helper now also tracks trust boundaries: it can record developer-agent
 misalignment events, snapshot each worker's constraint stack, verify completion
 claims against local evidence, draft failure-to-regression fixtures for review,
-and surface a `trustRisk` block in status pages.
+surface a `trustRisk` block in status pages, and connect real run failures to
+bounded rule/eval proposals before they become live harness changes.
 
 It is not a daemon, a package-manager-first product, a full agent operating
 system, or an unreviewed autonomous coding bot. Codex App still creates and

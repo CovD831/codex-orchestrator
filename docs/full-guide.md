@@ -799,6 +799,25 @@ groups recent events by category, status, severity, related task/package, and
 recommended follow-up. It does not upload transcripts, infer model intent,
 mutate git, dispatch sessions, or authorize merge/release work.
 
+For repeated orchestration failures, use a self-harness feedback loop instead
+of editing live rules from one transcript:
+
+1. **Mine the failure**: record the failure with `misalignment record` or a
+   review note, including the observed trigger, evidence, impact, and whether it
+   is repeatable.
+2. **Draft a bounded proposal**: use `eval draft-failure` for fixture-shaped
+   failures or `rules propose` for rule-shaped failures. Keep the proposal tied
+   to one harness surface: skill rule, policy fixture, helper behavior, package
+   spec, or project doc.
+3. **Validate before accepting**: run `policy check`, `eval run`, and any
+   focused tests/docs drift checks needed for the changed surface.
+4. **Accept or reject explicitly**: only after review should the proposal
+   become a committed fixture, rule, helper change, or documented no-op.
+
+This keeps the harness self-improving without making it self-authorizing. A
+real run failure can improve the system, but it first becomes reviewable local
+evidence, then a bounded proposal, then a validated change.
+
 `pack review --package-id PKG` now also defaults to the tasks recorded with that
 package when explicit `--task-id` flags are omitted. Use it at a feature-package
 boundary to create a portable handoff for Pi, Claude, DeepSeek, a human reviewer,

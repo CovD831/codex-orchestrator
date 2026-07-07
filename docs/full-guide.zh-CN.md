@@ -657,6 +657,22 @@ heartbeat gap 和统领自我纠偏记录进 ledger，而不是只留在聊天�
 状态、严重度、关联 task/package 和建议动作汇总事件。它不会上传 transcript、推断模型
 意图、修改 git、派发 session，也不会授权 merge/release。
 
+遇到反复出现的编排失败时，用 self-harness 反馈闭环，而不是只凭一次 transcript 直接改
+live 规则：
+
+1. **挖失败模式**：用 `misalignment record` 或 review note 记录失败触发条件、证据、
+   影响范围，以及是否可复现。
+2. **生成有边界的草案**：fixture 形态的问题用 `eval draft-failure`；规则形态的问题用
+   `rules propose`。草案只能指向一个明确 harness 表面：skill 规则、policy fixture、
+   helper 行为、package spec 或项目文档。
+3. **先验证再接受**：根据改动表面跑 `policy check`、`eval run`，以及必要的 focused
+   tests / docs drift 检查。
+4. **明确接受或拒绝**：review 通过后，才把草案变成 committed fixture、规则、helper
+   改动，或记录成 no-op。
+
+这样 harness 可以从真实失败中改进，但不会变成“自己给自己授权”。真实运行失败先成为
+可审查的 local evidence，再变成有边界的 proposal，最后才是验证过的改动。
+
 `pack consultation` 会把 blocked、stale、需要产品决策或需要人做物理动作的
 ledger task 转成简洁的 local/static 求助包。JSON 报告会包含 task metadata、
 本地观察状态、推断 blocker、来自 task history 和 routine runs 的 attempted

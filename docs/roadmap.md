@@ -241,6 +241,26 @@ git/worktree 观察、heartbeat report、routine/policy/eval 检查。
    - 边界：这是安全/授权规则，不是 incident daemon、自动线上修复系统或 production
      proof。
 
+12. Self-harness feedback loop：规划中，优先做保守闭环而不是自动自改。
+   - 目标：吸收 Lilian Weng 的 harness engineering / self-improvement 框架，把真实编排
+     失败变成可复核、可回归的 harness 改进，而不是只在聊天里解释。
+   - 推荐流程：
+     1. failure mining：用 `misalignment record/report` 或 review note 记录失败模式、
+        触发上下文、证据、影响范围和是否可复现；
+     2. bounded proposal：用 `eval draft-failure` / `rules propose` 生成 fixture 或规则
+        草案，明确只改哪个 harness 表面；
+     3. validation：用 `policy check` / `eval run` / focused tests 验证新规则能抓住
+        目标失败且不引入已知回归；
+     4. acceptance：人工或统领 reviewer 接受后，才把规则、fixture、skill、docs 或 helper
+        改动合入。
+   - 当前已有基础：misalignment event log、claim verification、trustRisk、
+     `eval draft-failure`、`eval add-failure`、`rules propose`、`policy check`。
+   - 下一步：把这条流程写成 full-guide 中的标准 SOP，并给真实失败复盘提供一个
+     review/doc 模板；先不做 evolutionary search、自动修改 live skill、自动更新项目规则
+     或后台 self-improvement daemon。
+   - 边界：所有证据仍是 local/static 或 proxy/advisory，不能因为“self-improving”就自动
+     获得 merge/push/deploy/生产/硬件/支付授权。
+
 ## 分层架构
 
 推荐长期结构：

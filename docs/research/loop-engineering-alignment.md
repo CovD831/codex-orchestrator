@@ -17,6 +17,7 @@ more features.
 - Martin Fowler / Thoughtworks, [Harness engineering for coding agent users](https://martinfowler.com/articles/harness-engineering.html)
 - Addy Osmani, [Agent Harness Engineering](https://addyosmani.com/blog/agent-harness-engineering/)
 - Thoughtworks, [Harness engineering and agent feedback: Exploring AI coding sensors](https://www.thoughtworks.com/en-us/insights/blog/generative-ai/harness-engineering-agent-feedback-exploring-ai-coding-sensors)
+- Lilian Weng, [Harness Engineering for Self-Improvement](https://lilianweng.github.io/posts/2026-07-04-harness/)
 - The Pragmatic Engineer, [The creator of Clawd: "I ship code I don't read"](https://newsletter.pragmaticengineer.com/p/the-creator-of-clawd-i-ship-code)
 - WyeWorks, [The Workflow Is the Product](https://www.wyeworks.com/es/blog/2026/05/13/custom-agentic-workflows-for-coding-agents/)
 - 马东锡 NLP, [Context Is A Projection](https://x.com/dongxi_nlp/status/2066991890348572950)
@@ -186,6 +187,37 @@ runtime sensing. It knows whether a worker branch exists, whether a worktree is
 dirty, and whether a commit needs review. It does not yet know whether the
 feature actually worked in a browser, mobile app, terminal, database, API,
 device, or CI system unless the delegated task manually reports that evidence.
+
+## What Lilian Weng's Harness Engineering Adds
+
+Lilian Weng's harness engineering note is useful because it places this project
+inside a broader self-improvement frame without requiring a new product
+position. A harness is the layer around the model that decides how it plans,
+calls tools, manages context, stores artifacts, and evaluates results. That is
+exactly the layer `codex-orchestrator` is trying to make explicit for Codex
+App.
+
+The most actionable part is the self-harness loop:
+
+1. Mine real failures into verifier-grounded failure patterns.
+2. Propose bounded harness edits from those patterns.
+3. Validate candidate edits with regression checks before accepting them.
+
+This maps well to existing pieces:
+
+- `misalignment record/report` stores the failure pattern.
+- `eval draft-failure` turns a failure into a reviewable fixture candidate.
+- `eval add-failure` locks accepted cases into the regression suite.
+- `rules propose` creates a review-only rule proposal instead of editing live
+  instructions directly.
+- `policy check` / `eval run` act as the local validation gate.
+
+The implication is a stronger product rule: `codex-orchestrator` should improve
+from real orchestration failures, but it should do so through reviewable,
+bounded harness changes. It should not automatically rewrite its live skill,
+project AGENTS/CLAUDE rules, or helper behavior from one transcript. A failed
+run becomes a failure record first, then a proposed rule or eval, then a
+validated change.
 
 ## What Context Projection Adds
 

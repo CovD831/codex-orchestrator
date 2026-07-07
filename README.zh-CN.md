@@ -85,7 +85,8 @@ harness 真正要做的是，把一个项目里“什么算对”变成 Agent �
 
 辅助命令现在也会显式跟踪信任边界：它可以记录 developer-agent misalignment 事件，
 保存 worker 的约束栈快照，把完成声明和本地证据绑定起来，先生成“失败案例 -> 回归
-fixture”的草案供审查，并在状态页里显示 `trustRisk` 风险块。
+fixture”的草案供审查，在状态页里显示 `trustRisk` 风险块，并把真实运行中反复出现的
+失败连接到有边界的规则/eval 建议，而不是直接改 live harness。
 
 它不是后台守护进程，不是以包管理器为中心的产品，也不是完整的 Agent 操作系统；更不是
 不经审查就自动写代码的机器人。Codex App 仍然负责创建和运行 worker 会话。
