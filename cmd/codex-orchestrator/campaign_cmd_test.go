@@ -157,6 +157,7 @@ func TestCampaignPauseDecisionRejectsIncompletePersistedTerminalContracts(t *tes
 		{name: "missing outcome", mutate: func(c *CampaignState) { c.Outcome = "" }},
 		{name: "missing authority", mutate: func(c *CampaignState) { c.Authority = "" }},
 		{name: "missing exit criteria", mutate: func(c *CampaignState) { c.ExitCriteria = nil }},
+		{name: "blank exit criteria", mutate: func(c *CampaignState) { c.ExitCriteria = []string{"  "} }},
 		{name: "missing closure note", mutate: func(c *CampaignState) { c.Note = "" }},
 	}
 	for _, tt := range tests {

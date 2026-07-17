@@ -4,10 +4,10 @@
 
 ## Failure
 
-以下为历史反例，不得执行：一次 finish-all 多 package 任务在首个 package 完成后提前停止。fresh Project
-Orchestrator 的 handoff 把授权缩成 same-package-only，随后在 campaign 和 dispatch
-仍 active、status 仍 dispatch-possible 时暂停了唯一 heartbeat。package 收口被错误地
-当成了用户总任务收口。
+一次 finish-all 多 package 任务在首个 package 完成后提前停止。fresh Project
+Orchestrator 的 handoff 把授权缩成 same-package-only；campaign 和 dispatch 仍 active，
+status 仍 dispatch-possible，但 automation 被置为 PAUSED。不得暂停 heartbeat；
+package 收口不能当成用户总任务收口。
 
 ## Fix boundary
 
@@ -27,7 +27,7 @@ Orchestrator 的 handoff 把授权缩成 same-package-only，随后在 campaign 
 ## Local/static verification
 
 - `go test ./...`：通过；
-- `policy check --repo . --json`：通过，33 个 policy fixtures 全部通过；
+- `policy check --repo . --json`：通过，34 个 policy fixtures 全部通过；
 - `eval run --suite orchestration-policy-auditor --repo . --json`：通过；
 - `docs-drift-checker`、`evidence-label-auditor`、`validate-routines`：通过；
 - skill `quick_validate.py`：通过，`SKILL.md` 498 行；

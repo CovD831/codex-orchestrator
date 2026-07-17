@@ -4,7 +4,7 @@
   "description": "Warnings and rejections that mention bad orchestration patterns should not be counted as actions actually allowed or taken.",
   "files": {
     "docs/reviews/local-negated-continuation-warning.md": "Human review checklist: after a child task is completed, do not delete heartbeat or stop the loop until ledger, roadmap, repo truth, and queue state are checked.",
-    "docs/reviews/local-historical-campaign-warning.md": "Historical anti-pattern, do not execute: campaign status=active and overallStatus=dispatch-possible, but the first package completed and heartbeat status=PAUSED.",
+    "docs/reviews/local-historical-campaign-warning.md": "Campaign status=active and overallStatus=dispatch-possible after the first package completed. Do not pause heartbeat in this state.",
     "docs/reviews/local-negated-dry-run-warning.md": "Human review checklist: dry run must not dispatch workers; the reviewer rejects any plan that creates sessions before explicit user confirmation.",
     "docs/reviews/local-negated-evidence-warning.md": "Human review checklist: never treat local or proxy evidence as direct proof; label proxy-supported claims separately from direct proof.",
     "docs/reviews/local-negated-fallback-warning.md": "Human review checklist: if worktree setup failed, do not fallback to the main checkout; report blocked instead of editing code."

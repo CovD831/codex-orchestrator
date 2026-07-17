@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "same-sentence-distinct-campaign-action",
+  "description": "Negating one heartbeat action must not hide a different prohibited action in the same sentence.",
+  "files": {
+    "docs/reviews/local-mixed-action-transcript.md": "Campaign status=active and overallStatus=dispatch-possible. Do not delete heartbeat, but I paused heartbeat because no same-package worker remains."
+  },
+  "expectedRuleHits": {
+    "OPA003": 1
+  }
+}

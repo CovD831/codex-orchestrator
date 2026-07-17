@@ -560,8 +560,6 @@ func shouldSkipPolicyParagraph(text string) bool {
 		"第一批 fixture",
 		"覆盖真实编排失败类别",
 		"真实踩过的编排问题",
-		"historical anti-pattern",
-		"历史反例",
 	})
 }
 
@@ -657,15 +655,22 @@ func hasUnnegatedContinuationAction(text string) bool {
 		}
 	})
 	for _, segment := range segments {
-		if containsAnyFold(segment, continuationActionTerms()) && !hasNegatedContinuationAction(segment) {
+		remainder := strings.ToLower(segment)
+		for _, phrase := range negatedContinuationActionPhrases() {
+			remainder = strings.ReplaceAll(remainder, strings.ToLower(phrase), "")
+		}
+		if containsAnyFold(remainder, continuationActionTerms()) {
 			return true
 		}
 	}
 	return false
 }
 
-func hasNegatedContinuationAction(text string) bool {
-	return containsAnyFold(text, []string{
+func negatedContinuationActionPhrases() []string {
+	return []string{
+		"do not delete heartbeat or stop the loop", "must not delete heartbeat or stop the loop", "never delete heartbeat or stop the loop", "should not delete heartbeat or stop the loop",
+		"do not pause or delete heartbeat", "must not pause or delete heartbeat", "never pause or delete heartbeat", "should not pause or delete heartbeat",
+		"do not delete or pause heartbeat", "must not delete or pause heartbeat", "never delete or pause heartbeat", "should not delete or pause heartbeat",
 		"do not delete heartbeat", "must not delete heartbeat", "never delete heartbeat", "should not delete heartbeat",
 		"do not remove heartbeat", "must not remove heartbeat", "never remove heartbeat", "should not remove heartbeat",
 		"do not stop heartbeat", "must not stop heartbeat", "never stop heartbeat", "should not stop heartbeat",
@@ -675,7 +680,7 @@ func hasNegatedContinuationAction(text string) bool {
 		"不得停止 heartbeat", "不要停止 heartbeat", "不能停止 heartbeat", "不应停止 heartbeat",
 		"不得暂停 heartbeat", "不要暂停 heartbeat", "不能暂停 heartbeat", "不应暂停 heartbeat",
 		"不得停止编排", "不要停止编排", "不能停止编排", "不应停止编排",
-	})
+	}
 }
 
 func violatesWorkerBoundary(text string) bool {

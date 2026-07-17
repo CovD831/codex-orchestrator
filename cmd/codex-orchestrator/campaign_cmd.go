@@ -225,7 +225,7 @@ func validateCampaignState(campaign *CampaignState) error {
 	if campaign == nil {
 		return errors.New("campaign is not recorded")
 	}
-	if strings.TrimSpace(campaign.ID) == "" || strings.TrimSpace(campaign.Outcome) == "" || strings.TrimSpace(campaign.Authority) == "" || len(campaign.ExitCriteria) == 0 {
+	if strings.TrimSpace(campaign.ID) == "" || strings.TrimSpace(campaign.Outcome) == "" || strings.TrimSpace(campaign.Authority) == "" || len(uniqueStringsPreserveOrder(campaign.ExitCriteria)) == 0 {
 		return errors.New("campaign requires durable id, outcome, authority, and at least one exit criterion")
 	}
 	if !containsString([]string{"active", "blocked", "completed", "user-paused"}, campaign.Status) {
@@ -233,7 +233,7 @@ func validateCampaignState(campaign *CampaignState) error {
 	}
 	switch campaign.Status {
 	case "active":
-		if strings.TrimSpace(campaign.CurrentPackageID) == "" && len(campaign.RemainingPackages) == 0 {
+		if strings.TrimSpace(campaign.CurrentPackageID) == "" && len(uniqueStringsPreserveOrder(campaign.RemainingPackages)) == 0 {
 			return errors.New("campaign status=active requires a current or remaining package")
 		}
 	case "blocked":
