@@ -182,6 +182,13 @@ allows a heartbeat pause only after the campaign is explicitly `completed`,
 The check is `local/static`; the Codex App orchestrator must still verify the
 persisted automation after changing it.
 
+When campaign state is valid and active, machine status uses
+`campaign-switch-ready` and binds `dispatchRecommendation.currentPackageId` to
+a named current/remaining package, skipping packages already classified
+`cleaned`. If no dispatchable named package remains, dispatch is not recommended
+and the controller must reconcile the campaign instead of selecting unrelated
+work.
+
 ## Record Dispatch Setup
 
 After the Codex App orchestrator starts worker setup, record the dispatch fact

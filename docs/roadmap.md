@@ -248,7 +248,8 @@ git/worktree 观察、heartbeat report、routine/policy/eval 检查。
      remaining/current package 和 terminal decision；`campaign pause-check` 与
      `run-mode=paused` 对 active campaign fail closed；status/context/preflight、starter
      templates、SKILL、router 和 OPA003 eval 同步覆盖 package-close/campaign-active
-     分裂状态。
+     分裂状态；machine dispatch 只会推荐 campaign 中具名且未 cleaned 的 package，
+     没有可派发具名 package 时返回 campaign decision gate。
    - 边界：campaign/pause decision 是 local/static control-plane evidence；helper 不会
      操作 Codex App automation，暂停或删除后仍需直接读取 persisted automation truth。
 

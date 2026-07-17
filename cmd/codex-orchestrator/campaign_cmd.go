@@ -92,34 +92,17 @@ func cmdCampaignSet(args []string) error {
 	if campaign.Status == "" {
 		campaign.Status = "active"
 	}
-	if campaign.ID == "" || campaign.Outcome == "" || campaign.Authority == "" || len(campaign.ExitCriteria) == 0 {
-		return errors.New("campaign set requires durable --id, --outcome, --authority, and at least one --exit-criterion")
-	}
-	if !containsString([]string{"active", "blocked", "completed", "user-paused"}, campaign.Status) {
-		return errors.New("campaign status must be active, blocked, completed, or user-paused")
-	}
-	if campaign.Status == "blocked" && campaign.BlockedReason == "" {
-		return errors.New("campaign status=blocked requires --blocked-reason")
-	}
-	if campaign.Status == "completed" {
-		if len(campaign.RemainingPackages) > 0 {
-			return errors.New("campaign status=completed requires an empty remaining package list; use --clear-remaining after checking every exit criterion")
-		}
-		if campaign.Note == "" {
-			return errors.New("campaign status=completed requires --note with the closure evidence")
-		}
-	}
-	if campaign.Status == "user-paused" && campaign.Note == "" {
-		return errors.New("campaign status=user-paused requires --note with the user's pause instruction")
-	}
-	if campaign.Status == "active" && normalizedDispatchMode(ledger.DispatchMode) == "paused" {
-		return errors.New("campaign status=active conflicts with run-mode=paused; restore run-mode=active before activating the campaign")
-	}
 	if campaign.Status != "blocked" {
 		campaign.BlockedReason = ""
 	}
 	if campaign.Status == "active" && !flagProvided(fs, "note") {
 		campaign.Note = ""
+	}
+	if err := validateCampaignState(&campaign); err != nil {
+		return err
+	}
+	if campaign.Status == "active" && normalizedDispatchMode(ledger.DispatchMode) == "paused" {
+		return errors.New("campaign status=active conflicts with run-mode=paused; restore run-mode=active before activating the campaign")
 	}
 	campaign.UpdatedAt = nowISO()
 	ledger.Campaign = &campaign
@@ -213,41 +196,21 @@ func campaignPauseDecision(campaign *CampaignState) CampaignPauseDecision {
 		decision.NextAction = "record the campaign outcome and exit criteria before pausing a continuous heartbeat"
 		return decision
 	}
+	if err := validateCampaignState(campaign); err != nil {
+		decision.Reason = "campaign contract is inconsistent: " + err.Error()
+		decision.NextAction = "repair the durable campaign contract before pausing or changing run-mode"
+		return decision
+	}
 	switch campaign.Status {
 	case "completed":
-		if strings.TrimSpace(campaign.Authority) == "" {
-			decision.Reason = "campaign is marked completed without durable cross-package authority"
-			decision.NextAction = "record the campaign authority inherited by package orchestrators before pausing"
-			return decision
-		}
-		if len(campaign.ExitCriteria) == 0 {
-			decision.Reason = "campaign is marked completed without durable exit criteria"
-			decision.NextAction = "record and verify the campaign exit criteria before pausing"
-			return decision
-		}
-		if len(campaign.RemainingPackages) > 0 {
-			decision.Reason = "campaign is marked completed but still has remaining packages"
-			decision.NextAction = "reconcile the campaign before pausing"
-			return decision
-		}
 		decision.Allowed = true
 		decision.Reason = "campaign is explicitly completed and has no remaining packages"
 		decision.NextAction = "pause or delete the campaign heartbeat after verifying the persisted automation"
 	case "blocked":
-		if strings.TrimSpace(campaign.BlockedReason) == "" {
-			decision.Reason = "campaign is marked blocked without an exact blocked reason"
-			decision.NextAction = "record the owner/live/environment blocker before pausing"
-			return decision
-		}
 		decision.Allowed = true
 		decision.Reason = "campaign is explicitly blocked with a recorded reason"
 		decision.NextAction = "pause the heartbeat and send a decision-ready blocker brief"
 	case "user-paused":
-		if strings.TrimSpace(campaign.Note) == "" {
-			decision.Reason = "campaign is marked user-paused without the user's pause instruction"
-			decision.NextAction = "record the user's pause instruction before pausing the heartbeat"
-			return decision
-		}
 		decision.Allowed = true
 		decision.Reason = "campaign is explicitly paused by the user"
 		decision.NextAction = "pause the heartbeat without claiming campaign completion"
@@ -256,4 +219,38 @@ func campaignPauseDecision(campaign *CampaignState) CampaignPauseDecision {
 		decision.NextAction = "select the next campaign package, or record an exact blocked/user-paused/completed campaign decision"
 	}
 	return decision
+}
+
+func validateCampaignState(campaign *CampaignState) error {
+	if campaign == nil {
+		return errors.New("campaign is not recorded")
+	}
+	if strings.TrimSpace(campaign.ID) == "" || strings.TrimSpace(campaign.Outcome) == "" || strings.TrimSpace(campaign.Authority) == "" || len(campaign.ExitCriteria) == 0 {
+		return errors.New("campaign requires durable id, outcome, authority, and at least one exit criterion")
+	}
+	if !containsString([]string{"active", "blocked", "completed", "user-paused"}, campaign.Status) {
+		return errors.New("campaign status must be active, blocked, completed, or user-paused")
+	}
+	switch campaign.Status {
+	case "active":
+		if strings.TrimSpace(campaign.CurrentPackageID) == "" && len(campaign.RemainingPackages) == 0 {
+			return errors.New("campaign status=active requires a current or remaining package")
+		}
+	case "blocked":
+		if strings.TrimSpace(campaign.BlockedReason) == "" {
+			return errors.New("campaign status=blocked requires an exact blocked reason")
+		}
+	case "completed":
+		if len(campaign.RemainingPackages) > 0 {
+			return errors.New("campaign status=completed requires an empty remaining package list")
+		}
+		if strings.TrimSpace(campaign.Note) == "" {
+			return errors.New("campaign status=completed requires a closure evidence note")
+		}
+	case "user-paused":
+		if strings.TrimSpace(campaign.Note) == "" {
+			return errors.New("campaign status=user-paused requires the user's pause instruction note")
+		}
+	}
+	return nil
 }

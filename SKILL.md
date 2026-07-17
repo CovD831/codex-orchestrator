@@ -111,6 +111,7 @@ codex-orchestrator campaign pause-check --repo . --json
 Treat a denied check as a hard stop. Select the next campaign package, or record
 the campaign as `completed`, `blocked`, or `user-paused` with evidence. Never
 use “no same-package worker remains” as proof that the campaign is complete.
+Machine dispatch may recommend only a named current/remaining campaign package.
 
 ## Plan A Coherent Feature Package
 

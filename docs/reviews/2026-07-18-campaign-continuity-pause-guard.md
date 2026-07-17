@@ -17,6 +17,8 @@ Orchestrator 的 handoff 把授权缩成 same-package-only，随后在 campaign 
   fail closed；
 - active campaign 禁止 `run-mode set --dispatch-mode paused`；
 - status/context/preflight 明示 package terminal 与 campaign active 的分裂状态；
+- machine `overallStatus` / `dispatchRecommendation` 只会选择 campaign 中具名且未
+  cleaned 的 current/remaining package；没有候选时禁止推荐 unrelated work；
 - SKILL、router、starter templates 与 full guide 要求 fresh orchestrator 继承 campaign，
   禁止把 finish-all 缩成 same-package-only；
 - OPA003 新增真实失败形状 fixture，覆盖 package cleaned + dispatch-possible + heartbeat
@@ -25,7 +27,7 @@ Orchestrator 的 handoff 把授权缩成 same-package-only，随后在 campaign 
 ## Local/static verification
 
 - `go test ./...`：通过；
-- `policy check --repo . --json`：通过，32 个 policy fixtures 全部通过；
+- `policy check --repo . --json`：通过，33 个 policy fixtures 全部通过；
 - `eval run --suite orchestration-policy-auditor --repo . --json`：通过；
 - `docs-drift-checker`、`evidence-label-auditor`、`validate-routines`：通过；
 - skill `quick_validate.py`：通过，`SKILL.md` 498 行；
@@ -36,4 +38,7 @@ Orchestrator 的 handoff 把授权缩成 same-package-only，随后在 campaign 
 
 ## Independent review
 
-待冻结候选 SHA 后，由不同模型只读复核；P1/P2 必须回到本分支修复并复审清零。
+首个候选 `f0c45e6` 经 `gpt-5.6-terra` 独立只读复核为 REJECT：P1=0，P2=3。
+三项 P2 已回到原分支修复：否定语义改为逐句识别相关 action；pause decision 对恢复的
+terminal ledger 重做完整 campaign contract 校验；machine status/dispatch 绑定具名
+campaign package。待冻结修复 SHA 后由同一 reviewer 复审，P1/P2 必须清零。

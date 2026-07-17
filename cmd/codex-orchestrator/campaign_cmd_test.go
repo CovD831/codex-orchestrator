@@ -17,7 +17,7 @@ func TestCampaignCommandsGuardRunModePauseUntilCampaignTerminal(t *testing.T) {
 		"--id", "G2",
 		"--outcome", "finish all G2 packages",
 		"--exit-criterion", "all named packages are terminal",
-	}); err == nil || !strings.Contains(err.Error(), "--authority") {
+	}); err == nil || !strings.Contains(err.Error(), "authority") {
 		t.Fatalf("expected missing authority failure, got %v", err)
 	}
 	if err := cmdCampaignSet([]string{
@@ -44,7 +44,7 @@ func TestCampaignCommandsGuardRunModePauseUntilCampaignTerminal(t *testing.T) {
 	if err := cmdRunModeSet([]string{"--ledger", ledgerPath, "--dispatch-mode", "paused"}); err != nil {
 		t.Fatalf("completed campaign should allow run-mode paused: %v", err)
 	}
-	if err := cmdCampaignSet([]string{"--ledger", ledgerPath, "--status", "active"}); err == nil || !strings.Contains(err.Error(), "run-mode=paused") {
+	if err := cmdCampaignSet([]string{"--ledger", ledgerPath, "--status", "active", "--remaining-package", "NEXT"}); err == nil || !strings.Contains(err.Error(), "run-mode=paused") {
 		t.Fatalf("expected active campaign / paused run-mode conflict, got %v", err)
 	}
 	ledger, err := loadLedger(ledgerPath)
@@ -101,6 +101,15 @@ func TestCampaignPauseDecisionAllowsOnlyExplicitTerminalDecision(t *testing.T) {
 			}
 		})
 	}
+	for _, campaign := range []CampaignState{
+		{ID: "C", Authority: "close C", Status: "blocked", ExitCriteria: []string{"done"}, BlockedReason: "owner decision"},
+		{ID: "C", Outcome: "done", Status: "user-paused", ExitCriteria: []string{"done"}, Note: "user asked to pause"},
+	} {
+		decision := campaignPauseDecision(&campaign)
+		if decision.Allowed || !strings.Contains(decision.Reason, "inconsistent") {
+			t.Fatalf("expected incomplete blocked/user-paused contract rejection: %#v", decision)
+		}
+	}
 }
 
 func TestCampaignPauseDecisionRejectsInconsistentCompletion(t *testing.T) {
@@ -113,7 +122,7 @@ func TestCampaignPauseDecisionRejectsInconsistentCompletion(t *testing.T) {
 		RemainingPackages: []string{"NEXT"},
 		Note:              "premature",
 	})
-	if decision.Allowed || !strings.Contains(decision.Reason, "remaining packages") {
+	if decision.Allowed || !strings.Contains(decision.Reason, "remaining package") {
 		t.Fatalf("expected inconsistent completion rejection: %#v", decision)
 	}
 }
@@ -126,8 +135,66 @@ func TestCampaignPauseDecisionRejectsCompletionWithoutExitCriteria(t *testing.T)
 		Status:    "completed",
 		Note:      "premature",
 	})
-	if decision.Allowed || !strings.Contains(decision.Reason, "exit criteria") {
+	if decision.Allowed || !strings.Contains(decision.Reason, "exit criterion") {
 		t.Fatalf("expected missing exit criteria rejection: %#v", decision)
+	}
+}
+
+func TestCampaignPauseDecisionRejectsIncompletePersistedTerminalContracts(t *testing.T) {
+	valid := CampaignState{
+		ID:           "C",
+		Outcome:      "done",
+		Authority:    "close C",
+		Status:       "completed",
+		ExitCriteria: []string{"done"},
+		Note:         "all exit criteria verified",
+	}
+	tests := []struct {
+		name   string
+		mutate func(*CampaignState)
+	}{
+		{name: "missing id", mutate: func(c *CampaignState) { c.ID = "" }},
+		{name: "missing outcome", mutate: func(c *CampaignState) { c.Outcome = "" }},
+		{name: "missing authority", mutate: func(c *CampaignState) { c.Authority = "" }},
+		{name: "missing exit criteria", mutate: func(c *CampaignState) { c.ExitCriteria = nil }},
+		{name: "missing closure note", mutate: func(c *CampaignState) { c.Note = "" }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			campaign := valid
+			campaign.ExitCriteria = append([]string(nil), valid.ExitCriteria...)
+			tt.mutate(&campaign)
+			decision := campaignPauseDecision(&campaign)
+			if decision.Allowed || !strings.Contains(decision.Reason, "inconsistent") {
+				t.Fatalf("expected incomplete persisted campaign rejection: %#v", decision)
+			}
+		})
+	}
+}
+
+func TestRunModePauseRejectsIncompletePersistedCampaign(t *testing.T) {
+	root := t.TempDir()
+	ledgerPath := filepath.Join(root, ".codex-orchestrator", "ledger.json")
+	if err := cmdInit([]string{"--project-root", root, "--ledger", ledgerPath}); err != nil {
+		t.Fatalf("init ledger: %v", err)
+	}
+	ledger, err := loadLedger(ledgerPath)
+	if err != nil {
+		t.Fatalf("load ledger: %v", err)
+	}
+	ledger.Campaign = &CampaignState{
+		Authority:    "close C",
+		Status:       "completed",
+		ExitCriteria: []string{"done"},
+	}
+	if err := saveLedger(ledgerPath, &ledger); err != nil {
+		t.Fatalf("save malformed campaign: %v", err)
+	}
+	if err := cmdRunModeSet([]string{"--ledger", ledgerPath, "--dispatch-mode", "paused"}); err == nil || !strings.Contains(err.Error(), "inconsistent") {
+		t.Fatalf("expected malformed persisted campaign pause rejection, got %v", err)
+	}
+	if err := cmdCampaignStatus([]string{"--ledger", ledgerPath, "--json"}, true); err == nil || !strings.Contains(err.Error(), "pause denied") {
+		t.Fatalf("expected pause-check rejection for malformed persisted campaign, got %v", err)
 	}
 }
 
@@ -135,16 +202,26 @@ func TestPreflightFlagsPausedActiveCampaign(t *testing.T) {
 	summary := ObserveSummary{
 		DispatchMode: "paused",
 		Campaign: &CampaignState{
-			ID:           "C",
-			Outcome:      "finish all",
-			Authority:    "select next package",
-			Status:       "active",
-			ExitCriteria: []string{"all packages terminal"},
+			ID:                "C",
+			Outcome:           "finish all",
+			Authority:         "select next package",
+			Status:            "active",
+			ExitCriteria:      []string{"all packages terminal"},
+			RemainingPackages: []string{"NEXT"},
 		},
 	}
 	check := preflightCampaignContinuityCheck(summary)
 	if check.Status != "blocked" || !strings.Contains(check.Detail, "package completion did not satisfy") {
 		t.Fatalf("expected blocked campaign continuity check: %#v", check)
+	}
+}
+
+func TestPreflightBlocksIncompletePersistedCampaign(t *testing.T) {
+	check := preflightCampaignContinuityCheck(ObserveSummary{
+		Campaign: &CampaignState{Status: "completed"},
+	})
+	if check.Status != "blocked" || !strings.Contains(check.Detail, "inconsistent") {
+		t.Fatalf("expected malformed campaign preflight blocker: %#v", check)
 	}
 }
 

@@ -155,6 +155,8 @@ The heartbeat output should be one of:
 8. Before pausing or deleting a campaign heartbeat, require
    `campaign pause-check` to allow the action. A denied check must select the
    next package or produce a campaign-level blocked/user-pause decision.
+9. Machine dispatch recommendations for an active campaign must bind to a named
+   current/remaining package; no named candidate means no dispatch recommendation.
 
 ## Event History
 

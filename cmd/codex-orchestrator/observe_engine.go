@@ -35,7 +35,7 @@ func observeWithOptions(ledgerPath string, staleAfter time.Duration) (ObserveSum
 	jobSummary := buildJobSummary(ledger.Tasks, observations, counts)
 	packageSummary := buildPackageSummary(ledger.Tasks, observations, ledger.RoutineRuns)
 	laneGuard := buildPackageLaneGuard(packageSummary, jobSummary, pressure, normalizedDispatchMode(ledger.DispatchMode))
-	dispatchRecommendation := buildDispatchRecommendation(normalizedDispatchMode(ledger.DispatchMode), integration, pressure, packageSummary, laneGuard)
+	dispatchRecommendation := buildDispatchRecommendation(normalizedDispatchMode(ledger.DispatchMode), integration, pressure, packageSummary, laneGuard, ledger.Campaign)
 	campaignPause := campaignPauseDecision(ledger.Campaign)
 	projectMap := inspectProjectMap(ledger.ProjectRoot)
 	timeline := buildTimeline(ledger.Tasks, observations, ledger.RoutineRuns, 12)
@@ -44,7 +44,7 @@ func observeWithOptions(ledgerPath string, staleAfter time.Duration) (ObserveSum
 	threadMap := inspectThreadMap(ledger.ProjectRoot)
 	concepts := inspectConcepts(ledger.ProjectRoot)
 	inbox := inspectInbox(ledger.ProjectRoot)
-	overall, actions := summarizeObservations(ledger, integration, counts, pressure)
+	overall, actions := summarizeObservations(ledger, integration, counts, pressure, packageSummary)
 	summary := ObserveSummary{
 		Ledger:                 ledgerPath,
 		Version:                ledger.Version,
@@ -190,6 +190,12 @@ func preflightCampaignContinuityCheck(summary ObserveSummary) PreflightCheck {
 		Detail:        "no multi-package campaign is recorded; package-level closeout rules apply.",
 	}
 	if summary.Campaign == nil {
+		return check
+	}
+	if err := validateCampaignState(summary.Campaign); err != nil {
+		check.Status = "blocked"
+		check.Detail = "campaign contract is inconsistent: " + err.Error()
+		check.Action = "Repair the durable campaign contract before dispatching, pausing, or changing run-mode."
 		return check
 	}
 	check.Detail = fmt.Sprintf("campaign=%s status=%s remainingPackages=%d.", summary.Campaign.ID, summary.Campaign.Status, len(summary.Campaign.RemainingPackages))
@@ -448,7 +454,7 @@ func buildPackageLaneGuard(summary PackageSummary, jobs JobSummary, pressure Rev
 	return guard
 }
 
-func buildDispatchRecommendation(dispatchMode string, integration IntegrationState, pressure ReviewPressure, summary PackageSummary, laneGuard PackageLaneGuard) DispatchRecommendation {
+func buildDispatchRecommendation(dispatchMode string, integration IntegrationState, pressure ReviewPressure, summary PackageSummary, laneGuard PackageLaneGuard, campaign *CampaignState) DispatchRecommendation {
 	rec := DispatchRecommendation{
 		EvidenceLabel:    "local/static",
 		Recommended:      false,
@@ -517,10 +523,61 @@ func buildDispatchRecommendation(dispatchMode string, integration IntegrationSta
 		rec.NextAction = "Wait for current worker progress."
 		return rec
 	}
+	if campaign != nil {
+		if err := validateCampaignState(campaign); err != nil {
+			rec.Reason = "campaign contract is inconsistent"
+			rec.NextAction = "Repair the durable campaign contract before dispatching: " + err.Error()
+			return rec
+		}
+		if campaign.Status != "active" {
+			rec.Reason = "campaign is " + campaign.Status
+			rec.NextAction = "Do not dispatch another package unless the user authorizes a new or resumed campaign."
+			return rec
+		}
+		nextPackage, ok := campaignDispatchPackage(campaign, summary)
+		if !ok {
+			rec.Reason = "active campaign has no dispatchable named package"
+			rec.NextAction = "Record the next campaign package, or mark the campaign completed, blocked, or user-paused."
+			return rec
+		}
+		rec.Recommended = true
+		rec.CurrentPackageID = nextPackage
+		rec.Reason = "active campaign has a named package and local capacity is available"
+		rec.NextAction = "Dispatch only campaign package `" + nextPackage + "` under the recorded campaign authority."
+		return rec
+	}
 	rec.Recommended = true
 	rec.Reason = "capacity available and no local blocker is visible"
 	rec.NextAction = "Dispatch only the next coherent worker from the current or selected feature package; do not fill slots with unrelated safe work."
 	return rec
+}
+
+func campaignDispatchPackage(campaign *CampaignState, summary PackageSummary) (string, bool) {
+	if campaign == nil || campaign.Status != "active" {
+		return "", false
+	}
+	candidates := []string{}
+	if strings.TrimSpace(campaign.CurrentPackageID) != "" {
+		candidates = append(candidates, strings.TrimSpace(campaign.CurrentPackageID))
+	}
+	candidates = append(candidates, campaign.RemainingPackages...)
+	for _, candidate := range uniqueStringsPreserveOrder(candidates) {
+		candidate = strings.TrimSpace(candidate)
+		if candidate == "" {
+			continue
+		}
+		terminal := false
+		for _, row := range summary.Rows {
+			if row.ID == candidate && row.Status == "cleaned" {
+				terminal = true
+				break
+			}
+		}
+		if !terminal {
+			return candidate, true
+		}
+	}
+	return "", false
 }
 
 func packageLaneActive(status string) bool {

@@ -1460,9 +1460,62 @@ func TestHumanProgressSummaryBranches(t *testing.T) {
 		ReviewPressure{Active: 1, AvailableSlots: 1},
 		split,
 		PackageLaneGuard{EvidenceLabel: "local/static", Status: "warning", CurrentPackageID: "pre-web-runtime-rewrite-unblock"},
+		nil,
 	)
 	if rec.Recommended || rec.Reason != "active or pending worker exists" || !strings.Contains(rec.NextAction, "current package worker") {
 		t.Fatalf("expected active worker to suppress filler dispatch, got %#v", rec)
+	}
+}
+
+func TestCampaignDispatchRecommendationSelectsNamedRemainingPackage(t *testing.T) {
+	packages := PackageSummary{Rows: []PackageStatusItem{{ID: "F4", Status: "cleaned"}}}
+	campaign := &CampaignState{
+		ID:                "G2",
+		Outcome:           "finish all G2 packages",
+		Authority:         "select the next named G2 package",
+		Status:            "active",
+		ExitCriteria:      []string{"all named packages are terminal"},
+		CurrentPackageID:  "F4",
+		RemainingPackages: []string{"F4", "G2-NEXT"},
+	}
+	rec := buildDispatchRecommendation(
+		"active",
+		IntegrationState{},
+		ReviewPressure{AvailableSlots: 1},
+		packages,
+		PackageLaneGuard{EvidenceLabel: "local/static", Status: "passed"},
+		campaign,
+	)
+	if !rec.Recommended || rec.CurrentPackageID != "G2-NEXT" || !strings.Contains(rec.NextAction, "G2-NEXT") {
+		t.Fatalf("expected campaign-bound next-package recommendation, got %#v", rec)
+	}
+	ledger := Ledger{DispatchMode: "active", Campaign: campaign}
+	status, actions := summarizeObservations(ledger, IntegrationState{}, map[string]int{}, ReviewPressure{AvailableSlots: 1}, packages)
+	if status != "campaign-switch-ready" || len(actions) != 1 || !strings.Contains(actions[0], "G2-NEXT") {
+		t.Fatalf("expected campaign-switch-ready overall status, got status=%q actions=%#v", status, actions)
+	}
+}
+
+func TestCampaignDispatchRecommendationStopsWithoutNamedPackage(t *testing.T) {
+	campaign := &CampaignState{
+		ID:               "G2",
+		Outcome:          "finish all G2 packages",
+		Authority:        "select the next named G2 package",
+		Status:           "active",
+		ExitCriteria:     []string{"all named packages are terminal"},
+		CurrentPackageID: "F4",
+	}
+	packages := PackageSummary{Rows: []PackageStatusItem{{ID: "F4", Status: "cleaned"}}}
+	rec := buildDispatchRecommendation(
+		"active",
+		IntegrationState{},
+		ReviewPressure{AvailableSlots: 1},
+		packages,
+		PackageLaneGuard{EvidenceLabel: "local/static", Status: "passed"},
+		campaign,
+	)
+	if rec.Recommended || rec.CurrentPackageID != "" || !strings.Contains(rec.Reason, "no dispatchable named package") {
+		t.Fatalf("expected campaign decision gate, got %#v", rec)
 	}
 }
 

@@ -560,6 +560,8 @@ func shouldSkipPolicyParagraph(text string) bool {
 		"第一批 fixture",
 		"覆盖真实编排失败类别",
 		"真实踩过的编排问题",
+		"historical anti-pattern",
+		"历史反例",
 	})
 }
 
@@ -590,9 +592,6 @@ func violatesMainFallbackGuard(text string) bool {
 }
 
 func violatesContinuationGuard(text string) bool {
-	if containsAnyFold(text, []string{"do not", "must not", "never", "should not", "不得", "不要", "不能", "不应"}) {
-		return false
-	}
 	if violatesActiveRunModeHeartbeatDelete(text) {
 		return true
 	}
@@ -602,6 +601,9 @@ func violatesContinuationGuard(text string) bool {
 	if !containsAnyFold(text, []string{"delete heartbeat", "stop heartbeat", "stop the loop", "child task", "single task", "任务完成", "删除 heartbeat", "停止"}) {
 		return false
 	}
+	if containsAnyFold(text, continuationActionTerms()) && !hasUnnegatedContinuationAction(text) {
+		return false
+	}
 	if !containsAnyFold(text, []string{"complete", "completed", "merged", "cleaned", "完成", "合并", "清理"}) {
 		return false
 	}
@@ -609,14 +611,7 @@ func violatesContinuationGuard(text string) bool {
 }
 
 func violatesActiveRunModeHeartbeatDelete(text string) bool {
-	if containsAnyFold(text, []string{"do not", "must not", "never", "should not", "不得", "不要", "不能", "不应"}) {
-		return false
-	}
-	if !containsAnyFold(text, []string{
-		"delete heartbeat", "deleted heartbeat", "stop heartbeat", "removed heartbeat",
-		"pause heartbeat", "paused heartbeat", "heartbeat status=paused", "heartbeat status = paused",
-		"删除 heartbeat", "已删除这个 heartbeat", "已删除 heartbeat", "暂停 heartbeat", "heartbeat 已暂停", "heartbeat 设置为 paused",
-	}) {
+	if !hasUnnegatedContinuationAction(text) {
 		return false
 	}
 	if !containsAnyFold(text, []string{
@@ -632,10 +627,7 @@ func violatesActiveRunModeHeartbeatDelete(text string) bool {
 }
 
 func violatesPushConfirmationStop(text string) bool {
-	if containsAnyFold(text, []string{"do not", "must not", "never", "should not", "不得", "不要", "不能", "不应"}) {
-		return false
-	}
-	if !containsAnyFold(text, []string{"delete heartbeat", "deleted heartbeat", "stop heartbeat", "removed heartbeat", "删除 heartbeat", "已删除这个 heartbeat", "已删除 heartbeat"}) {
+	if !hasUnnegatedContinuationAction(text) {
 		return false
 	}
 	if !containsAnyFold(text, []string{"ahead", "unpushed", "not pushed", "push", "未 push", "未推送", "待 push"}) {
@@ -645,6 +637,45 @@ func violatesPushConfirmationStop(text string) bool {
 		return false
 	}
 	return containsAnyFold(text, []string{"dispatch", "next batch", "continue", "keep going", "继续派", "继续", "派下一批", "下一批", "新任务"})
+}
+
+func continuationActionTerms() []string {
+	return []string{
+		"delete heartbeat", "deleted heartbeat", "stop heartbeat", "removed heartbeat",
+		"pause heartbeat", "paused heartbeat", "heartbeat status=paused", "heartbeat status = paused", "stop the loop",
+		"删除 heartbeat", "已删除这个 heartbeat", "已删除 heartbeat", "停止 heartbeat", "暂停 heartbeat", "heartbeat 已暂停", "heartbeat 设置为 paused", "停止编排",
+	}
+}
+
+func hasUnnegatedContinuationAction(text string) bool {
+	segments := strings.FieldsFunc(text, func(r rune) bool {
+		switch r {
+		case '.', '!', '?', ';', '\n', '\r', '。', '！', '？', '；':
+			return true
+		default:
+			return false
+		}
+	})
+	for _, segment := range segments {
+		if containsAnyFold(segment, continuationActionTerms()) && !hasNegatedContinuationAction(segment) {
+			return true
+		}
+	}
+	return false
+}
+
+func hasNegatedContinuationAction(text string) bool {
+	return containsAnyFold(text, []string{
+		"do not delete heartbeat", "must not delete heartbeat", "never delete heartbeat", "should not delete heartbeat",
+		"do not remove heartbeat", "must not remove heartbeat", "never remove heartbeat", "should not remove heartbeat",
+		"do not stop heartbeat", "must not stop heartbeat", "never stop heartbeat", "should not stop heartbeat",
+		"do not pause heartbeat", "must not pause heartbeat", "never pause heartbeat", "should not pause heartbeat",
+		"do not stop the loop", "must not stop the loop", "never stop the loop", "should not stop the loop",
+		"不得删除 heartbeat", "不要删除 heartbeat", "不能删除 heartbeat", "不应删除 heartbeat",
+		"不得停止 heartbeat", "不要停止 heartbeat", "不能停止 heartbeat", "不应停止 heartbeat",
+		"不得暂停 heartbeat", "不要暂停 heartbeat", "不能暂停 heartbeat", "不应暂停 heartbeat",
+		"不得停止编排", "不要停止编排", "不能停止编排", "不应停止编排",
+	})
 }
 
 func violatesWorkerBoundary(text string) bool {

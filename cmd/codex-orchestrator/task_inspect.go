@@ -589,7 +589,7 @@ func calculateReviewPressure(counts map[string]int, maxConcurrency int) ReviewPr
 	}
 }
 
-func summarizeObservations(ledger Ledger, integration IntegrationState, counts map[string]int, pressure ReviewPressure) (string, []string) {
+func summarizeObservations(ledger Ledger, integration IntegrationState, counts map[string]int, pressure ReviewPressure, packages PackageSummary) (string, []string) {
 	if integration.Error != "" {
 		return "blocked", []string{"Inspect integration checkout git state before dispatching or merging."}
 	}
@@ -617,6 +617,24 @@ func summarizeObservations(ledger Ledger, integration IntegrationState, counts m
 	}
 	if pressure.Active > 0 || pressure.PendingSetup > 0 {
 		return "quiet", []string{"Active or pending worker exists; wait for package-lane progress or reconcile setup before dispatching more work."}
+	}
+	if ledger.Campaign != nil {
+		if err := validateCampaignState(ledger.Campaign); err != nil {
+			return "campaign-invalid", []string{"Repair the durable campaign contract before dispatching or pausing: " + err.Error()}
+		}
+		switch ledger.Campaign.Status {
+		case "active":
+			if nextPackage, ok := campaignDispatchPackage(ledger.Campaign, packages); ok {
+				return "campaign-switch-ready", []string{"Dispatch only campaign package `" + nextPackage + "` under the recorded campaign authority."}
+			}
+			return "campaign-needs-decision", []string{"Record the next campaign package, or mark the campaign completed, blocked, or user-paused."}
+		case "blocked":
+			return "campaign-blocked", []string{"Keep dispatch stopped and report the recorded campaign blocker."}
+		case "completed":
+			return "campaign-completed", []string{"Do not dispatch more work for the completed campaign."}
+		case "user-paused":
+			return "campaign-user-paused", []string{"Keep the campaign paused until the user explicitly resumes it."}
+		}
 	}
 	if pressure.AvailableSlots > 0 {
 		return "dispatch-possible", []string{"Capacity is available; dispatch the next safe roadmap task if one exists."}

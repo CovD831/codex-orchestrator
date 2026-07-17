@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "unrelated-negation-campaign-pause",
+  "description": "An unrelated negation must not hide an actual active-campaign heartbeat pause in the same paragraph.",
+  "files": {
+    "docs/reviews/local-unrelated-negation-transcript.md": "Do not delete a test heartbeat. Campaign status=active and overallStatus=dispatch-possible. I paused heartbeat because no same-package worker remains."
+  },
+  "expectedRuleHits": {
+    "OPA003": 1
+  }
+}
