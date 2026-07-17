@@ -79,7 +79,7 @@ harness 真正要做的是，把一个项目里“什么算对”变成 Agent �
 - **Codex skill**：安装到 `~/.codex/skills/codex-orchestrator`，作为 Codex App 的
   编排手册。
 - **可选 Go 辅助命令**：`codex-orchestrator`，用于维护账本、生成状态页和心跳报告、
-  准备审查包、运行策略检查，以及更新本地安装。
+  检查多包 campaign 连续性和暂停门禁、准备审查包、运行策略检查，以及更新本地安装。
 - **文档和模板**：项目地图、功能包规格、评估矩阵、功能包计划、编排策略、
   线程地图、概念库/收件箱、Pulse/Inbox/Router 提示词、案例和 routine 规范。
 
@@ -178,6 +178,8 @@ flowchart LR
 - 每个任务都要有客观 verifier，例如测试、build、lint、浏览器/API 证明、
   review pack，或者明确的 blocker；
 - 状态要落在聊天之外：ledger、状态页、功能包计划和 review artifact；
+- 多功能包任务必须在 package 之上保留总 campaign；完成一个 package 不能暂停唯一 heartbeat，
+  也不能冒充总任务完成；
 - 每个功能包都要有停止条件：accepted、退回 fixup、blocked、drained，或明确交给人处理；
 - `status` 会输出 `acceptance` 摘要，让统领看到 accepted、rejected、
   abandoned、blocked、reviewable 和 in-progress，而不是把任务数量或

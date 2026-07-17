@@ -146,6 +146,42 @@ advance one product/module lane instead of collecting unrelated small slices.
 They are local/static planning files; they do not prove runtime behavior or
 authorize dispatch by themselves.
 
+## Record A Multi-Package Campaign
+
+Use a campaign when the user's requested outcome spans more than one package,
+such as “finish all G2 work”, “continue the roadmap”, or an overnight queue.
+The campaign is the durable umbrella contract; package state remains the
+bounded implementation unit.
+
+```bash
+codex-orchestrator campaign set \
+  --id FEATURE-62-G2 \
+  --outcome "Close 62-2a, 62-2b, and 62-2c or record exact blockers" \
+  --authority "Select the next named 62-2 G2 package after each closeout" \
+  --status active \
+  --exit-criterion "all three lanes are closed or explicitly blocked" \
+  --remaining-package 62-2A-F4 \
+  --remaining-package 62-2B-CLOSEOUT \
+  --remaining-package 62-2C-CLOSEOUT \
+  --current-package 62-2A-F4
+```
+
+Inspect campaign truth separately from package truth:
+
+```bash
+codex-orchestrator campaign status --repo . --json
+codex-orchestrator campaign pause-check --repo . --json
+```
+
+`campaign set` requires a durable outcome, cross-package authority, and at
+least one exit criterion. `campaign pause-check` fails closed while the
+campaign is still `active`, even
+when the current package is `merged`, `cleaned`, or `candidate-closed`. It
+allows a heartbeat pause only after the campaign is explicitly `completed`,
+`blocked` with an exact reason, or `user-paused` with the user's instruction.
+The check is `local/static`; the Codex App orchestrator must still verify the
+persisted automation after changing it.
+
 ## Record Dispatch Setup
 
 After the Codex App orchestrator starts worker setup, record the dispatch fact
@@ -301,7 +337,8 @@ codex-orchestrator context \
 ```
 
 The context pack is intentionally smaller than the status page. It records the
-current lane, dispatch mode, active/review/blocked/cleanup counts, read-first
+campaign outcome/pause decision, current lane, dispatch mode,
+active/review/blocked/cleanup counts, read-first
 files, next action, restart policy, contract policy, and a default subjective
 rubric for UI/taste/parity work. It is local/static state projection only. A
 fresh session must still start by checking repo/worktree truth.
@@ -765,6 +802,12 @@ Use this shape when starting a fresh orchestrator:
 ```text
 Use $codex-orchestrator for this repository.
 
+If the user outcome spans packages, read and preserve the ledger campaign.
+Carry its umbrella outcome, exit criteria, remaining packages, and
+package-switch authority into every fresh Project Orchestrator. Do not narrow a
+finish-all campaign to same-package-only unless a live campaign controller
+retains the heartbeat and owns the next-package handoff.
+
 Before dispatching, run `codex-orchestrator status` and
 `codex-orchestrator observe --json` if the helper is installed. Use the ledger
 and git/worktree truth as durable state, not stale chat memory.
@@ -792,6 +835,11 @@ This writes only deterministic local/static reconciliation back to the ledger:
 resolved worktree/branch for pending setup and `completed-unreviewed` for a
 clean task commit after `baseCommit`. It does not accept, merge, push, cleanup,
 release, deploy, or prove runtime behavior.
+
+Before pausing or deleting the Codex App heartbeat, run
+`codex-orchestrator campaign pause-check --repo . --json`. A package closeout is
+not a campaign closeout. If the check is denied, switch to the next campaign
+package or record an exact campaign-level blocker/user pause instead.
 
 For external watchdogs, use `codex-orchestrator heartbeat --check-only --count 1`
 so the watchdog can write reports without appending a heartbeat event.

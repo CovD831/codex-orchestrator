@@ -42,6 +42,8 @@ func run(args []string) error {
 		return cmdDispatch(args[1:])
 	case "run-mode":
 		return cmdRunMode(args[1:])
+	case "campaign":
+		return cmdCampaign(args[1:])
 	case "record-task":
 		return cmdRecordTask(args[1:])
 	case "append-event":
@@ -103,6 +105,9 @@ func usage() {
   codex-orchestrator dispatch record --task-id TASK --pending-worktree-id ID [--package-id PKG] [--branch BRANCH] [--allowed PATH] [--forbidden PATH] [--gate CMD] [--json]
   codex-orchestrator dispatch reconcile --task-id TASK [--branch BRANCH | --worktree PATH] [--json]
   codex-orchestrator run-mode set --dispatch-mode active|drain|paused [--note TEXT] [--json]
+  codex-orchestrator campaign set --id ID --outcome TEXT --authority TEXT --exit-criterion TEXT [--status active|blocked|completed|user-paused] [--remaining-package PKG] [--current-package PKG] [--json]
+  codex-orchestrator campaign status [--repo PATH] [--ledger PATH] [--json]
+  codex-orchestrator campaign pause-check [--repo PATH] [--ledger PATH] [--json]
   codex-orchestrator record-task --id ID (--worktree PATH --branch BRANCH | --pending-worktree-id ID) [--package-id PKG] [--allowed PATH] [--forbidden PATH] [--gate CMD] [--max-runtime-minutes N] [--review-budget-minutes N] [--constraint TEXT] [--authority TEXT] [--user-instruction TEXT] [--evidence-boundary TEXT] [--package-switch-reason TEXT]
   codex-orchestrator append-event --type TYPE [--task-id ID] [--status STATUS] [--worktree PATH] [--branch BRANCH] [--pending-worktree-id ID] [--note TEXT]
   codex-orchestrator observe [--repo PATH] [--ledger PATH] [--json] [--reconcile --write] [--write-report PATH] [--write-summary PATH]

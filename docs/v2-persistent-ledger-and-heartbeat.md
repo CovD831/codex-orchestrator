@@ -16,6 +16,7 @@ v2 should provide:
 - deterministic stale-task classification,
 - explicit merge/review states,
 - enough repo truth to resume orchestration from a fresh session,
+- an optional campaign contract above package state for multi-package outcomes,
 - and a conservative heartbeat helper that can be run by cron, launchd, or a
   Codex automation without creating sessions, merging, pushing, or deleting
   worktrees.
@@ -57,6 +58,19 @@ Required top-level fields:
 | `maxConcurrency` | Default active implementation sessions |
 | `createdAt` / `updatedAt` | ISO timestamps |
 | `tasks` | Task records |
+
+Optional `campaign` fields preserve a broader user outcome across bounded
+package and Project Orchestrator switches:
+
+| Field | Purpose |
+|-------|---------|
+| `id` / `outcome` | Stable campaign identity and umbrella user/operator result |
+| `authority` | Durable cross-package selection/switch authority inherited by fresh orchestrators |
+| `status` | `active`, `blocked`, `completed`, or `user-paused` |
+| `exitCriteria` | Conditions that must be checked before campaign completion |
+| `remainingPackages` | Packages still expected before the umbrella outcome closes |
+| `currentPackageId` | Current bounded implementation package |
+| `blockedReason` / `note` | Exact blocker, closure evidence, or user pause instruction |
 
 Each task should include:
 
@@ -136,6 +150,11 @@ The heartbeat output should be one of:
    the dirty state is understood.
 6. If all accepted tasks are merged and capacity is free, a new orchestrator may
    dispatch the next package from the roadmap.
+7. If the current package is terminal but the campaign is `active`, package
+   completion is a switch signal, not a heartbeat stop signal.
+8. Before pausing or deleting a campaign heartbeat, require
+   `campaign pause-check` to allow the action. A denied check must select the
+   next package or produce a campaign-level blocked/user-pause decision.
 
 ## Event History
 

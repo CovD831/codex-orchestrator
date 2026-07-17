@@ -18,6 +18,12 @@ or summarizes it for the right owner.
 | Router | Classifying new input and choosing the target thread | Code changes, worker control, merge/push/cleanup |
 | Log | Human-readable decisions, package milestones, why a route changed | Authoritative ledger state |
 
+For a multi-package campaign, keep one Project Orchestrator responsible for the
+umbrella outcome and heartbeat. A fresh package/phase Project Orchestrator must
+inherit the campaign outcome and package-switch authority. Do not retarget the
+only heartbeat to a same-package-only child unless the campaign controller
+remains live and receives a deterministic package-close handoff.
+
 ## Routing Rules
 
 1. Read `.codex-orchestrator/thread-map.md` first.

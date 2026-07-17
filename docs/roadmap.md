@@ -241,7 +241,18 @@ git/worktree 观察、heartbeat report、routine/policy/eval 检查。
    - 边界：这是安全/授权规则，不是 incident daemon、自动线上修复系统或 production
      proof。
 
-12. Self-harness feedback loop：规划中，优先做保守闭环而不是自动自改。
+12. Multi-package campaign continuity guard：已完成。
+   - 目标：修复“用户要求完成整批任务，但第一个 package 收口后统领缩窄授权并暂停唯一
+     heartbeat”的提前停止问题。
+   - 当前落地：ledger 新增 durable campaign outcome、跨包 authority、exit criteria、
+     remaining/current package 和 terminal decision；`campaign pause-check` 与
+     `run-mode=paused` 对 active campaign fail closed；status/context/preflight、starter
+     templates、SKILL、router 和 OPA003 eval 同步覆盖 package-close/campaign-active
+     分裂状态。
+   - 边界：campaign/pause decision 是 local/static control-plane evidence；helper 不会
+     操作 Codex App automation，暂停或删除后仍需直接读取 persisted automation truth。
+
+13. Self-harness feedback loop：规划中，优先做保守闭环而不是自动自改。
    - 目标：吸收 Lilian Weng 的 harness engineering / self-improvement 框架，把真实编排
      失败变成可复核、可回归的 harness 改进，而不是只在聊天里解释。
    - 推荐流程：

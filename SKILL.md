@@ -56,6 +56,8 @@ progress. A status question by itself is not new dispatch authority.
    device, payment, or hardware proof.
 10. Record durable state outside chat: ledger, package spec/plan, status/context,
     review artifacts, and committed closeout notes when appropriate.
+11. Package completion never implies completion of a broader user campaign.
+    Preserve the umbrella outcome across package and Project Orchestrator handoffs.
 
 ## Start From Current Truth
 
@@ -83,6 +85,32 @@ Verify:
 Use `codex-orchestrator observe --reconcile --write --json` when ledger state
 and real git/worktree state deterministically differ. The helper records
 local/static truth; it does not dispatch, accept, merge, push, or prove runtime.
+
+## Campaign Continuity
+
+When the user asks to finish all tasks, continue a roadmap, work overnight, or
+close an outcome spanning packages, record a campaign before the first package:
+
+```bash
+codex-orchestrator campaign set --id CAMPAIGN --outcome "umbrella outcome" \
+  --authority "select the next named campaign package" \
+  --status active --exit-criterion "all named lanes closed" \
+  --remaining-package PKG-A --remaining-package PKG-B
+```
+
+Keep the campaign outcome, exit criteria, current package, remaining packages,
+authority, and exact blocked/user-pause decision durable. A package can be
+`merged`, `cleaned`, or `candidate-closed` while the campaign remains active.
+
+Before pausing or deleting a continuous heartbeat, run:
+
+```bash
+codex-orchestrator campaign pause-check --repo . --json
+```
+
+Treat a denied check as a hard stop. Select the next campaign package, or record
+the campaign as `completed`, `blocked`, or `user-paused` with evidence. Never
+use “no same-package worker remains” as proof that the campaign is complete.
 
 ## Plan A Coherent Feature Package
 
@@ -126,6 +154,10 @@ Do not call `create_thread` until every item below passes.
   fresh **Project Orchestrator** first. Let the fresh orchestrator read repo
   truth and dispatch the new package. Do not dispatch the first worker of a new
   phase from the stale source thread.
+- Copy the campaign outcome and package-switch authority into the fresh Project
+  Orchestrator prompt. Do not narrow a finish-all campaign to “same-package
+  only” unless a still-live campaign controller retains the heartbeat and owns
+  the next-package handoff.
 - Record the package switch reason as `package-closed`, `local-scope-drained`,
   `blocked`, `owner-gated`, or `shared-blocker-removal`.
 
@@ -302,11 +334,12 @@ On each wakeup:
 - review completed commits rather than waiting on stale `active` labels;
 - wait quietly when a scoped worker is making progress;
 - after accepted cleanup, choose the next worker from the same package;
-- switch packages only for a recorded package close/block/drain reason.
+- after package exhaustion, reconcile the campaign and switch packages only for
+  a recorded package close/block/drain reason.
 
-Do not use shell sleep or foreground polling as a heartbeat substitute. Delete
-an obsolete heartbeat only after checking whether the larger continuous queue
-still has safe work or an explicit drain/pause state.
+Do not use shell sleep or foreground polling as a heartbeat substitute. Do not
+pause or delete a campaign heartbeat until `campaign pause-check` allows it and
+the persisted campaign is completed, blocked, or explicitly user-paused.
 
 For hands-off readiness and missed-wakeup/watchdog details, read
 [docs/v2-persistent-ledger-and-heartbeat.md](docs/v2-persistent-ledger-and-heartbeat.md).
@@ -397,7 +430,9 @@ If accepted and authorized by the active continuous run/project policy:
 6. delete the local worker branch;
 7. archive finished worker/reviewer tasks;
 8. refresh ledger/status/context;
-9. choose the next same-package worker or record the package stop/switch reason.
+9. choose the next same-package worker or record the package stop/switch reason;
+10. if the package is exhausted, reconcile the campaign before any heartbeat
+    pause, terminal message, or fresh Project Orchestrator handoff.
 
 Do not force conflicts in migrations, shared contracts, protocol/API surfaces,
 core aggregates, or evidence artifacts. Stop for manual review.
@@ -444,7 +479,8 @@ Stop dispatching and report clearly when:
 - the roadmap is stale enough that task choice would be speculation;
 - the user paused/drained the run;
 - the package is accepted, rejected for fixup, abandoned, blocked, or locally
-  drained.
+  drained; for an active campaign this stops only that package and requires a
+  next-package, campaign-blocked, or campaign-completed decision.
 
 ## Conditional References
 

@@ -93,8 +93,8 @@ can finish the job safely, use the simpler loop.
 - **Codex skill**: installed into `~/.codex/skills/codex-orchestrator`, used by
   Codex App as the orchestration runbook.
 - **Optional Go helper CLI**: `codex-orchestrator`, used for ledger, status,
-  heartbeat reports, context packs, review packs, policy checks, and local
-  update support.
+  campaign continuity and pause checks, heartbeat reports, context packs,
+  review packs, policy checks, and local update support.
 - **Docs and templates**: project maps, package specs, evaluation matrices,
   package plans, orchestration policy, thread maps, concepts/inbox notes,
   pulse/inbox/router prompts, case studies, and routine specs.
@@ -205,6 +205,8 @@ The useful metric is not "how many workers ran." It is accepted change:
   proof, review pack, or explicit blocker;
 - state lives outside the chat in the ledger, status page, package plan, and
   review artifacts;
+- multi-package work keeps an umbrella campaign outcome above bounded packages;
+  closing one package cannot pause the only heartbeat or close the campaign;
 - every package needs a stop condition: accepted, rejected for fixup, blocked,
   drained, or explicitly handed to a human;
 - `status` reports an `acceptance` summary so operators can see accepted,

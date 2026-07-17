@@ -115,6 +115,7 @@ Evidence label: local/static until direct runtime evidence is explicitly collect
 ## Operating Mode
 
 - dispatchMode: active | drain | paused
+- multi-package campaign: record the umbrella outcome, cross-package authority, and exit criteria in the ledger
 - maxConcurrency: 2 by default
 - continuous monitor: use one generic Codex App heartbeat; do not rewrite it for every worker
 - no foreground sleep/long polling in the orchestrator turn
@@ -145,6 +146,7 @@ List project-specific no-go zones here:
 
 For each worker, review diff, allowed/forbidden paths, gates, docs/reviews, evidence labels, and self-review before merge.
 After a package closes, run pack status / pack acceptance and record whether external review was required, imported, skipped, or blocked.
+Before pausing or deleting a continuous heartbeat, run campaign pause-check; package closure alone is not campaign closure.
 `
 }
 
@@ -152,6 +154,16 @@ func starterPackagePlanTemplate() string {
 	return `# Feature Package Plan
 
 Use this file to keep orchestration readable as a product/module lane instead of a pile of unrelated tasks.
+
+## Campaign
+
+- campaignId:
+- umbrella outcome:
+- status: active | blocked | completed | user-paused
+- exit criteria:
+- current package:
+- remaining packages:
+- pause gate: ` + "`codex-orchestrator campaign pause-check --repo . --json`" + `
 
 ## Package
 

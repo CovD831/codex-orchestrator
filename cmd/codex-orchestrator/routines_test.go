@@ -980,7 +980,7 @@ func TestRunOrchestrationPolicyAuditorRoutineFlagsPolicyMisuse(t *testing.T) {
 	for _, want := range []string{
 		"[OPA001] README.md:1: dry-run wording appears to allow dispatch/session creation without explicit confirmation",
 		"[OPA002] README.md:3: fallback wording appears to allow implementation in the orchestrator/main checkout after setup failure",
-		"[OPA003] README.md:5: heartbeat/child-task completion wording may stop the larger queue without a ledger/roadmap/repo-truth check",
+		"[OPA003] README.md:5: heartbeat pause/delete or child-task completion wording may stop the larger campaign without a campaign/ledger/roadmap/repo-truth check",
 		"[OPA004] README.md:7: worker/delegation prompt lacks one of the core boundaries",
 		"[OPA005] README.md:9: evidence wording appears to allow local/proxy/weak evidence to be promoted to direct proof",
 		"[OPA008] README.md:11: budget-policy wording appears to promote local/static budget evidence or imply helper budget enforcement/scheduling behavior",

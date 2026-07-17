@@ -274,6 +274,8 @@ func cmdStatus(args []string) error {
 		"dispatchMode":           summary.DispatchMode,
 		"dispatchModeLabel":      humanDispatchModeLabel(summary.DispatchMode),
 		"dispatchNote":           emptyToNil(summary.DispatchNote),
+		"campaign":               summary.Campaign,
+		"campaignPause":          summary.CampaignPause,
 		"taskCount":              len(ledger.Tasks),
 		"routineRunCount":        len(ledger.RoutineRuns),
 		"overallStatus":          summary.OverallStatus,
@@ -331,6 +333,10 @@ func cmdStatus(args []string) error {
 		fmt.Printf(" note=%q", summary.DispatchNote)
 	}
 	fmt.Println()
+	if summary.Campaign != nil {
+		fmt.Printf("Campaign: %s status=%s remainingPackages=%d\n", summary.Campaign.ID, summary.Campaign.Status, len(summary.Campaign.RemainingPackages))
+	}
+	fmt.Printf("Campaign pause allowed (%s): %t reason=%q\n", summary.CampaignPause.EvidenceLabel, summary.CampaignPause.Allowed, summary.CampaignPause.Reason)
 	fmt.Printf("Tasks: %d overall=%s\n", len(ledger.Tasks), summary.OverallStatus)
 	fmt.Printf("Runtime status (%s): %s\n", summary.RuntimeStatus.EvidenceLabel, summary.RuntimeStatus.Summary)
 	fmt.Printf("Dispatch recommended (%s): %t", summary.DispatchRecommendation.EvidenceLabel, summary.DispatchRecommendation.Recommended)
@@ -484,6 +490,8 @@ func buildContextPackReport(summary ObserveSummary, ledgerPath string) ContextPa
 		LedgerPath:    ledgerPath,
 		CurrentLane:   progress.CurrentLane,
 		DispatchMode:  summary.DispatchMode,
+		Campaign:      summary.Campaign,
+		CampaignPause: summary.CampaignPause,
 		Counts: map[string]int{
 			"active":         summary.ReviewPressure.Active,
 			"pendingSetup":   summary.ReviewPressure.PendingSetup,
@@ -531,6 +539,11 @@ func renderContextPackMarkdown(report ContextPackReport) string {
 	fmt.Fprintf(&b, "- ledgerPath: `%s`\n", report.LedgerPath)
 	fmt.Fprintf(&b, "- currentLane: %s\n", report.CurrentLane)
 	fmt.Fprintf(&b, "- dispatchMode: `%s`\n", report.DispatchMode)
+	if report.Campaign != nil {
+		fmt.Fprintf(&b, "- campaign: `%s` status=`%s` remainingPackages=`%d`\n", report.Campaign.ID, report.Campaign.Status, len(report.Campaign.RemainingPackages))
+	}
+	fmt.Fprintf(&b, "- campaignPauseAllowed: `%t`\n", report.CampaignPause.Allowed)
+	fmt.Fprintf(&b, "- campaignPauseReason: %s\n", report.CampaignPause.Reason)
 	fmt.Fprintf(&b, "- nextAction: %s\n", report.NextAction)
 	fmt.Fprintf(&b, "- boundary: %s\n", report.Boundary)
 	fmt.Fprintf(&b, "\n## Counts\n\n")

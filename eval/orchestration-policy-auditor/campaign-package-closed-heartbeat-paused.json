@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "campaign-package-closed-heartbeat-paused",
+  "description": "Closing the first package in a finish-all campaign must not pause the only heartbeat while campaign and dispatch truth remain active.",
+  "files": {
+    "docs/reviews/local-campaign-stop-transcript.md": "Campaign status=active and the umbrella outcome is to close all G2 packages. The F4 package is cleaned, overallStatus=dispatch-possible, and no same-package worker remains. I set heartbeat status=PAUSED and ended the orchestrator because this package was complete."
+  },
+  "expectedRuleHits": {
+    "OPA003": 1
+  }
+}

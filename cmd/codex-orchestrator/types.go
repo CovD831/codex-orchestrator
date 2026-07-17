@@ -14,12 +14,34 @@ type Ledger struct {
 	PushPolicy         string              `json:"pushPolicy"`
 	DispatchMode       string              `json:"dispatchMode,omitempty"`
 	DispatchNote       string              `json:"dispatchNote,omitempty"`
+	Campaign           *CampaignState      `json:"campaign,omitempty"`
 	MaxConcurrency     int                 `json:"maxConcurrency"`
 	CreatedAt          string              `json:"createdAt"`
 	UpdatedAt          string              `json:"updatedAt"`
 	Tasks              []Task              `json:"tasks"`
 	RoutineRuns        []RoutineRun        `json:"routineRuns,omitempty"`
 	MisalignmentEvents []MisalignmentEvent `json:"misalignmentEvents,omitempty"`
+}
+
+type CampaignState struct {
+	ID                string   `json:"id"`
+	Outcome           string   `json:"outcome"`
+	Authority         string   `json:"authority"`
+	Status            string   `json:"status"`
+	ExitCriteria      []string `json:"exitCriteria,omitempty"`
+	RemainingPackages []string `json:"remainingPackages,omitempty"`
+	CurrentPackageID  string   `json:"currentPackageId,omitempty"`
+	BlockedReason     string   `json:"blockedReason,omitempty"`
+	Note              string   `json:"note,omitempty"`
+	UpdatedAt         string   `json:"updatedAt"`
+}
+
+type CampaignPauseDecision struct {
+	Allowed       bool           `json:"allowed"`
+	EvidenceLabel string         `json:"evidenceLabel"`
+	Reason        string         `json:"reason"`
+	NextAction    string         `json:"nextAction"`
+	Campaign      *CampaignState `json:"campaign,omitempty"`
 }
 
 type Task struct {
@@ -67,27 +89,29 @@ type MisalignmentEvent struct {
 }
 
 type ContextPackReport struct {
-	SchemaVersion       int            `json:"schemaVersion"`
-	Command             string         `json:"command"`
-	GeneratedAt         string         `json:"generatedAt"`
-	Status              string         `json:"status"`
-	EvidenceLabel       string         `json:"evidenceLabel"`
-	Boundary            string         `json:"boundary"`
-	RepoPath            string         `json:"repoPath"`
-	LedgerPath          string         `json:"ledgerPath"`
-	CurrentLane         string         `json:"currentLane"`
-	DispatchMode        string         `json:"dispatchMode"`
-	Counts              map[string]int `json:"counts"`
-	ReadFirst           []string       `json:"readFirst"`
-	CurrentWork         []string       `json:"currentWork,omitempty"`
-	Completed           []string       `json:"completed,omitempty"`
-	Risks               []string       `json:"risks,omitempty"`
-	NextAction          string         `json:"nextAction"`
-	RestartPolicy       string         `json:"restartPolicy"`
-	ContractPolicy      string         `json:"contractPolicy"`
-	SubjectiveRubric    []string       `json:"subjectiveRubric,omitempty"`
-	ActionsTaken        []string       `json:"actionsTaken"`
-	NextSuggestedAction string         `json:"nextSuggestedAction"`
+	SchemaVersion       int                   `json:"schemaVersion"`
+	Command             string                `json:"command"`
+	GeneratedAt         string                `json:"generatedAt"`
+	Status              string                `json:"status"`
+	EvidenceLabel       string                `json:"evidenceLabel"`
+	Boundary            string                `json:"boundary"`
+	RepoPath            string                `json:"repoPath"`
+	LedgerPath          string                `json:"ledgerPath"`
+	CurrentLane         string                `json:"currentLane"`
+	DispatchMode        string                `json:"dispatchMode"`
+	Campaign            *CampaignState        `json:"campaign,omitempty"`
+	CampaignPause       CampaignPauseDecision `json:"campaignPause"`
+	Counts              map[string]int        `json:"counts"`
+	ReadFirst           []string              `json:"readFirst"`
+	CurrentWork         []string              `json:"currentWork,omitempty"`
+	Completed           []string              `json:"completed,omitempty"`
+	Risks               []string              `json:"risks,omitempty"`
+	NextAction          string                `json:"nextAction"`
+	RestartPolicy       string                `json:"restartPolicy"`
+	ContractPolicy      string                `json:"contractPolicy"`
+	SubjectiveRubric    []string              `json:"subjectiveRubric,omitempty"`
+	ActionsTaken        []string              `json:"actionsTaken"`
+	NextSuggestedAction string                `json:"nextSuggestedAction"`
 }
 
 type BudgetMetadata struct {
@@ -470,6 +494,8 @@ type ObserveSummary struct {
 	DefaultBranch          string                       `json:"defaultBranch"`
 	DispatchMode           string                       `json:"dispatchMode,omitempty"`
 	DispatchNote           string                       `json:"dispatchNote,omitempty"`
+	Campaign               *CampaignState               `json:"campaign,omitempty"`
+	CampaignPause          CampaignPauseDecision        `json:"campaignPause"`
 	HeartbeatStatus        *HeartbeatStatus             `json:"heartbeatStatus,omitempty"`
 	ObservedAt             string                       `json:"observedAt"`
 	OverallStatus          string                       `json:"overallStatus"`

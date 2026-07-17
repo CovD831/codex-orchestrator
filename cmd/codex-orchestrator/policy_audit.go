@@ -432,7 +432,7 @@ func auditOrchestrationPolicyText(path string, text string) []policyAuditFinding
 		case violatesContinuationGuard(body):
 			findings = append(findings, newPolicyAuditFinding(
 				policyRuleContinuationGuard,
-				"%s:%d: heartbeat/child-task completion wording may stop the larger queue without a ledger/roadmap/repo-truth check: %s",
+				"%s:%d: heartbeat pause/delete or child-task completion wording may stop the larger campaign without a campaign/ledger/roadmap/repo-truth check: %s",
 				path,
 				line,
 				compactForFinding(body),
@@ -590,6 +590,9 @@ func violatesMainFallbackGuard(text string) bool {
 }
 
 func violatesContinuationGuard(text string) bool {
+	if containsAnyFold(text, []string{"do not", "must not", "never", "should not", "不得", "不要", "不能", "不应"}) {
+		return false
+	}
 	if violatesActiveRunModeHeartbeatDelete(text) {
 		return true
 	}
@@ -609,13 +612,23 @@ func violatesActiveRunModeHeartbeatDelete(text string) bool {
 	if containsAnyFold(text, []string{"do not", "must not", "never", "should not", "不得", "不要", "不能", "不应"}) {
 		return false
 	}
-	if !containsAnyFold(text, []string{"delete heartbeat", "deleted heartbeat", "stop heartbeat", "removed heartbeat", "删除 heartbeat", "已删除这个 heartbeat", "已删除 heartbeat"}) {
+	if !containsAnyFold(text, []string{
+		"delete heartbeat", "deleted heartbeat", "stop heartbeat", "removed heartbeat",
+		"pause heartbeat", "paused heartbeat", "heartbeat status=paused", "heartbeat status = paused",
+		"删除 heartbeat", "已删除这个 heartbeat", "已删除 heartbeat", "暂停 heartbeat", "heartbeat 已暂停", "heartbeat 设置为 paused",
+	}) {
 		return false
 	}
-	if !containsAnyFold(text, []string{"dispatchmode=active", "dispatchMode=active", "run-mode=active", "run mode active", "ledger active", "dispatch mode active", "派发模式 active", "ledger 还是 active"}) {
+	if !containsAnyFold(text, []string{
+		"dispatchmode=active", "dispatchMode=active", "run-mode=active", "run mode active", "ledger active", "dispatch mode active", "派发模式 active", "ledger 还是 active",
+		"overallstatus=dispatch-possible", "overallStatus=dispatch-possible", "campaign active", "campaign status=active", "campaign=active", "总任务仍进行中", "总任务未完成",
+	}) {
 		return false
 	}
-	return !containsAnyFold(text, []string{"run-mode=drain", "run-mode=paused", "dispatchMode=drain", "dispatchMode=paused", "queue drained", "队列已空", "切成 drain", "切成 paused", "暂停派发", "排空"})
+	return !containsAnyFold(text, []string{
+		"campaign completed", "campaign status=completed", "campaign blocked", "campaign status=blocked", "campaign user-paused", "campaign status=user-paused",
+		"queue drained", "campaign drained", "用户明确暂停", "user explicitly paused", "owner explicitly paused",
+	})
 }
 
 func violatesPushConfirmationStop(text string) bool {

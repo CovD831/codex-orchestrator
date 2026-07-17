@@ -144,6 +144,12 @@ func cmdRunModeSet(args []string) error {
 	if err != nil {
 		return err
 	}
+	if mode == "paused" && ledger.Campaign != nil {
+		decision := campaignPauseDecision(ledger.Campaign)
+		if !decision.Allowed {
+			return fmt.Errorf("cannot set run-mode=paused: %s; %s", decision.Reason, decision.NextAction)
+		}
+	}
 	ledger.DispatchMode = mode
 	ledger.DispatchNote = strings.TrimSpace(*note)
 	if mode == "active" && ledger.DispatchNote == "" {

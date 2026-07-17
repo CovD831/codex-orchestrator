@@ -36,6 +36,7 @@ func observeWithOptions(ledgerPath string, staleAfter time.Duration) (ObserveSum
 	packageSummary := buildPackageSummary(ledger.Tasks, observations, ledger.RoutineRuns)
 	laneGuard := buildPackageLaneGuard(packageSummary, jobSummary, pressure, normalizedDispatchMode(ledger.DispatchMode))
 	dispatchRecommendation := buildDispatchRecommendation(normalizedDispatchMode(ledger.DispatchMode), integration, pressure, packageSummary, laneGuard)
+	campaignPause := campaignPauseDecision(ledger.Campaign)
 	projectMap := inspectProjectMap(ledger.ProjectRoot)
 	timeline := buildTimeline(ledger.Tasks, observations, ledger.RoutineRuns, 12)
 	heartbeatStatus := loadRepoHeartbeatStatus(ledger.ProjectRoot)
@@ -51,6 +52,8 @@ func observeWithOptions(ledgerPath string, staleAfter time.Duration) (ObserveSum
 		DefaultBranch:          ledger.DefaultBranch,
 		DispatchMode:           normalizedDispatchMode(ledger.DispatchMode),
 		DispatchNote:           ledger.DispatchNote,
+		Campaign:               ledger.Campaign,
+		CampaignPause:          campaignPause,
 		ObservedAt:             observedAt.Format(time.RFC3339),
 		OverallStatus:          overall,
 		RecommendedActions:     actions,
@@ -100,6 +103,7 @@ func buildPreflightReportFromSummary(ledgerPath string, eventsPath string, ledge
 	addPreflightCheck(report, preflightRepoCheck(summary))
 	addPreflightCheck(report, preflightLedgerCheck(ledger))
 	addPreflightCheck(report, preflightDispatchModeCheck(summary))
+	addPreflightCheck(report, preflightCampaignContinuityCheck(summary))
 	addPreflightCheck(report, preflightHeartbeatCheck(eventsPath, interval, missedAfter, summary.ObservedAt))
 	addPreflightCheck(report, preflightWatchdogCheck(ledger.ProjectRoot))
 	addPreflightCheck(report, preflightProjectMapCheck(summary.ProjectMap))
@@ -174,6 +178,33 @@ func preflightDispatchModeCheck(summary ObserveSummary) PreflightCheck {
 		check.Action = "Switch run-mode to active only when you want unattended dispatch to continue."
 	default:
 		check.Detail = "dispatch mode is " + mode + "."
+	}
+	return check
+}
+
+func preflightCampaignContinuityCheck(summary ObserveSummary) PreflightCheck {
+	check := PreflightCheck{
+		Name:          "campaign-continuity",
+		Status:        "passed",
+		EvidenceLabel: "local/static",
+		Detail:        "no multi-package campaign is recorded; package-level closeout rules apply.",
+	}
+	if summary.Campaign == nil {
+		return check
+	}
+	check.Detail = fmt.Sprintf("campaign=%s status=%s remainingPackages=%d.", summary.Campaign.ID, summary.Campaign.Status, len(summary.Campaign.RemainingPackages))
+	if summary.Campaign.Status == "active" && normalizedDispatchMode(summary.DispatchMode) == "paused" {
+		check.Status = "blocked"
+		check.Detail = fmt.Sprintf("campaign=%s is active while dispatch mode is paused; package completion did not satisfy the campaign exit.", summary.Campaign.ID)
+		check.Action = "Restore campaign control or record an exact completed, blocked, or user-paused campaign decision before pausing the heartbeat."
+		return check
+	}
+	if summary.Campaign.Status == "active" && summary.ReviewPressure.Active == 0 && summary.ReviewPressure.PendingSetup == 0 && summary.ReviewPressure.ReviewNeeded == 0 && summary.ReviewPressure.CleanupNeeded == 0 {
+		if row, ok := currentPackageLane(summary.PackageSummary); ok && row.Status == "cleaned" {
+			check.Status = "warning"
+			check.Detail = fmt.Sprintf("package=%s is cleaned but campaign=%s remains active.", row.ID, summary.Campaign.ID)
+			check.Action = "Select the next campaign package or record a campaign-level blocker; do not pause from package completion alone."
+		}
 	}
 	return check
 }

@@ -18,6 +18,9 @@ func TestSkillKeepsDispatchHardGuardsVisible(t *testing.T) {
 	}
 
 	required := []string{
+		"## Campaign Continuity",
+		"campaign pause-check",
+		"Do not narrow a finish-all campaign",
 		"fresh **Project Orchestrator**",
 		"Never manually wrap the prompt",
 		"### 3. Contract reachability",

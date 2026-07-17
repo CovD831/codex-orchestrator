@@ -1,4 +1,4 @@
 interface:
   display_name: "Codex Orchestrator"
-  short_description: "Run a supervised Codex App outer loop for multi-session work"
-  default_prompt: "Use $codex-orchestrator to read the current repo docs, identify the next coherent feature package, split it into bounded isolated worktree/session tasks, require self-review and honest direct/proxy/local/blocked evidence labels, notify me in my preferred language for human actions, review/merge clean branches according to project policy, and dispatch the next batch only when it reduces merge risk."
+  short_description: "Supervise multi-package Codex App work without premature stops"
+  default_prompt: "Use $codex-orchestrator to preserve the umbrella campaign across bounded packages, dispatch isolated workers, require independent review, merge/push/cleanup accepted work, and pause only after campaign completion or an explicit blocker/user pause."

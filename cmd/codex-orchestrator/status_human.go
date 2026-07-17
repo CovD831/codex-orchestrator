@@ -12,6 +12,10 @@ func statusAtAGlanceLines(summary ObserveSummary) []string {
 	lines = append(lines, "当前状态: "+progress.Headline)
 	lines = append(lines, "当前主线: "+progress.CurrentLane)
 	lines = append(lines, "派发模式: "+humanDispatchModeExplanation(summary.DispatchMode))
+	if summary.Campaign != nil {
+		lines = append(lines, fmt.Sprintf("总任务: %s（%s，剩余 package=%d）", summary.Campaign.ID, summary.Campaign.Status, len(summary.Campaign.RemainingPackages)))
+	}
+	lines = append(lines, fmt.Sprintf("heartbeat 暂停门禁: allowed=%t；%s", summary.CampaignPause.Allowed, summary.CampaignPause.Reason))
 	if summary.DispatchNote != "" {
 		lines = append(lines, "最新用户意图: "+summary.DispatchNote)
 	}
@@ -101,6 +105,16 @@ func buildHumanProgressSummary(summary ObserveSummary) humanProgressSummary {
 		progress.Headline = "当前没有活动 worker"
 		progress.StatusClass = "ok"
 		progress.NextStep = humanNextAction(summary)
+	}
+	if summary.Campaign != nil && summary.Campaign.Status == "active" && !hasRepoAttention && !hasWorkerPressure {
+		progress.Headline = "当前 package 已收口，总任务仍进行中"
+		progress.StatusClass = "warn"
+		progress.NextStep = summary.CampaignPause.NextAction
+		if normalizedDispatchMode(summary.DispatchMode) == "paused" {
+			progress.Headline = "总任务未完成但编排已暂停"
+			progress.StatusClass = "bad"
+			progress.HumanAction = "统领应恢复 campaign 控制面，或记录明确的用户暂停/真实 blocker；不得宣称总任务完成。"
+		}
 	}
 	progress.Completed = humanCompletedLines(summary)
 	progress.CurrentWork = humanCurrentWorkLines(summary)
@@ -380,6 +394,13 @@ func renderSummary(summary ObserveSummary) string {
 	fmt.Fprintf(&b, "- defaultBranch: `%s`\n", summary.DefaultBranch)
 	fmt.Fprintf(&b, "- dispatchMode: `%s`\n", summary.DispatchMode)
 	fmt.Fprintf(&b, "- dispatchModeLabel: `%s`\n", humanDispatchModeLabel(summary.DispatchMode))
+	if summary.Campaign != nil {
+		fmt.Fprintf(&b, "- campaignId: `%s`\n", summary.Campaign.ID)
+		fmt.Fprintf(&b, "- campaignStatus: `%s`\n", summary.Campaign.Status)
+		fmt.Fprintf(&b, "- campaignRemainingPackages: `%d`\n", len(summary.Campaign.RemainingPackages))
+	}
+	fmt.Fprintf(&b, "- campaignPauseAllowed: `%t`\n", summary.CampaignPause.Allowed)
+	fmt.Fprintf(&b, "- campaignPauseReason: %s\n", summary.CampaignPause.Reason)
 	if summary.DispatchNote != "" {
 		fmt.Fprintf(&b, "- latestUserOverride: %s\n", summary.DispatchNote)
 	}
