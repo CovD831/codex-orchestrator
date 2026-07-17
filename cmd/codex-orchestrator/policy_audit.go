@@ -655,15 +655,24 @@ func hasUnnegatedContinuationAction(text string) bool {
 		}
 	})
 	for _, segment := range segments {
-		remainder := strings.ToLower(segment)
-		for _, phrase := range negatedContinuationActionPhrases() {
-			remainder = strings.ReplaceAll(remainder, strings.ToLower(phrase), "")
-		}
-		if containsAnyFold(remainder, continuationActionTerms()) {
-			return true
+		for _, clause := range splitContinuationActionClauses(segment) {
+			if containsAnyFold(clause, continuationActionTerms()) && !containsAnyFold(clause, negatedContinuationActionPhrases()) {
+				return true
+			}
 		}
 	}
 	return false
+}
+
+func splitContinuationActionClauses(text string) []string {
+	normalized := strings.ToLower(text)
+	for _, separator := range []string{
+		" but ", " however ", " yet ", " and then ", " then ", " and i ", " and we ", " or i ", " or we ",
+		", but ", "，但是", "，但", "但是", "不过", "然而", "然后", "随后", "却",
+	} {
+		normalized = strings.ReplaceAll(normalized, separator, "\x00")
+	}
+	return strings.Split(normalized, "\x00")
 }
 
 func negatedContinuationActionPhrases() []string {
