@@ -30,7 +30,7 @@ package 收口不能当成用户总任务收口。
 - `policy check --repo . --json`：通过，34 个 policy fixtures 全部通过；
 - `eval run --suite orchestration-policy-auditor --repo . --json`：通过；
 - `docs-drift-checker`、`evidence-label-auditor`、`validate-routines`：通过；
-- skill `quick_validate.py`：通过，`SKILL.md` 498 行；
+- skill `quick_validate.py`：通过，`SKILL.md` 499 行；
 - 临时 ledger CLI smoke：缺失 authority 被拒；active campaign 的 pause-check 和
   run-mode pause 均被拒；completed + empty remaining + closure note 后两者均放行。
 
@@ -41,4 +41,6 @@ package 收口不能当成用户总任务收口。
 首个候选 `f0c45e6` 经 `gpt-5.6-terra` 独立只读复核为 REJECT：P1=0，P2=3。
 三项 P2 已回到原分支修复：否定语义改为逐句识别相关 action；pause decision 对恢复的
 terminal ledger 重做完整 campaign contract 校验；machine status/dispatch 绑定具名
-campaign package。待冻结修复 SHA 后由同一 reviewer 复审，P1/P2 必须清零。
+campaign package。第二、三轮又分别发现并修复同句混合 action 漏报与安全并列 action
+误报。最终候选 `fac3095` 由同一 `gpt-5.6-terra` reviewer 复审 ACCEPT：
+P1=0、P2=0、P3=0；34 个 policy fixtures、完整 Go tests 与定向 campaign tests 均通过。
