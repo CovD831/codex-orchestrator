@@ -26,10 +26,20 @@ func TestSkillKeepsDispatchHardGuardsVisible(t *testing.T) {
 		"### 3. Contract reachability",
 		"View the persisted automation through the app tool",
 		"original worker/session",
+		"global bootstrap and fallback",
 	}
 	for _, fragment := range required {
 		if !strings.Contains(text, fragment) {
 			t.Errorf("SKILL.md is missing dispatch guard %q", fragment)
+		}
+	}
+	for _, path := range []string{
+		"../../references/global-bootstrap.md",
+		"../../agents/openai.yaml",
+		"../../scripts/test-global-install.sh",
+	} {
+		if _, err := os.Stat(path); err != nil {
+			t.Errorf("global skill resource is missing: %s: %v", path, err)
 		}
 	}
 }

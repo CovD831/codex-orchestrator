@@ -61,7 +61,7 @@ progress. A status question by itself is not new dispatch authority.
 
 ## Start From Current Truth
 
-Before planning or acting, read:
+Before planning or acting, read the repository truth below; for first use or missing capabilities, also read [global bootstrap and fallback](references/global-bootstrap.md).
 
 ```bash
 git status --short --branch
@@ -490,7 +490,7 @@ Read only what the current turn requires:
 - Helper/ledger/package/routine commands: [docs/v2-usage.md](docs/v2-usage.md)
 - Hands-off heartbeat/watchdog details:
   [docs/v2-persistent-ledger-and-heartbeat.md](docs/v2-persistent-ledger-and-heartbeat.md)
-- Thread role separation: [docs/router.md](docs/router.md)
+- Thread role separation: [docs/router.md](docs/router.md); global install/bootstrap/capability fallback: [references/global-bootstrap.md](references/global-bootstrap.md)
 - Full architecture and examples: [docs/full-guide.md](docs/full-guide.md)
 - Helper source map: [docs/CODEBASE_MAP.md](docs/CODEBASE_MAP.md)
 - Planned but unimplemented surfaces: [docs/roadmap.md](docs/roadmap.md)
