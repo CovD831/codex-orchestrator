@@ -20,7 +20,7 @@ if [ -z "$REPO" ]; then
   exit 2
 fi
 
-if [ ! -d "$REPO/.git" ]; then
+if ! git -C "$REPO" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   echo "REPO does not look like a git checkout: $REPO" >&2
   exit 2
 fi
