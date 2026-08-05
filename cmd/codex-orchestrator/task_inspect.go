@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -354,6 +355,10 @@ func loadRepoHeartbeatStatus(repo string) *HeartbeatStatus {
 }
 
 func loadLedger(path string) (Ledger, error) {
+	return loadLedgerUnlocked(path)
+}
+
+func loadLedgerUnlocked(path string) (Ledger, error) {
 	var ledger Ledger
 	data, err := os.ReadFile(expandPath(path))
 	if err != nil {
@@ -365,12 +370,52 @@ func loadLedger(path string) (Ledger, error) {
 	if err := json.Unmarshal(data, &ledger); err != nil {
 		return ledger, err
 	}
+	snapshot, err := ledgerSnapshot(ledger)
+	if err != nil {
+		return ledger, err
+	}
+	ledger.persistenceSnapshot = snapshot
 	return ledger, nil
 }
 
 func saveLedger(path string, ledger *Ledger) error {
-	ledger.UpdatedAt = nowISO()
-	return writeJSON(path, ledger)
+	if ledger == nil {
+		return errors.New("cannot save a nil ledger")
+	}
+	target := expandPath(path)
+	return withPersistenceLock(target, func() error {
+		// A stale writer fails instead of merging unknown command semantics. The
+		// caller must reload and rerun the full operation after this error.
+		if len(ledger.persistenceSnapshot) == 0 {
+			return errors.New("ledger must be loaded before saving")
+		}
+		current, err := loadLedgerUnlocked(target)
+		if err != nil {
+			return err
+		}
+		currentSnapshot, err := ledgerSnapshot(current)
+		if err != nil {
+			return err
+		}
+		if !bytes.Equal(ledger.persistenceSnapshot, currentSnapshot) {
+			return fmt.Errorf("ledger changed since it was loaded; reload and retry: %s", target)
+		}
+		ledger.UpdatedAt = nowISO()
+		if err := writeJSONAtomic(target, ledger); err != nil {
+			return err
+		}
+		snapshot, err := ledgerSnapshot(*ledger)
+		if err != nil {
+			return err
+		}
+		ledger.persistenceSnapshot = snapshot
+		return nil
+	})
+}
+
+func ledgerSnapshot(ledger Ledger) ([]byte, error) {
+	ledger.persistenceSnapshot = nil
+	return json.Marshal(ledger)
 }
 
 func findTaskIndex(tasks []Task, id string) int {

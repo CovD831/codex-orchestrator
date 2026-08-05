@@ -21,6 +21,11 @@ type Ledger struct {
 	Tasks              []Task              `json:"tasks"`
 	RoutineRuns        []RoutineRun        `json:"routineRuns,omitempty"`
 	MisalignmentEvents []MisalignmentEvent `json:"misalignmentEvents,omitempty"`
+
+	// persistenceSnapshot is the logical ledger state observed by loadLedger.
+	// It is intentionally not serialized; saveLedger uses it for optimistic
+	// stale-writer detection while holding the cross-process persistence lock.
+	persistenceSnapshot []byte
 }
 
 type CampaignState struct {
