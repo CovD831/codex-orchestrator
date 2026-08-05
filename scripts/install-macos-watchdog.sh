@@ -40,10 +40,25 @@ if [ ! -x "$BIN" ]; then
   exit 2
 fi
 
-if ! git -C "$REPO" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+git_rev_parse() {
+  env -i PATH="${PATH:-}" HOME="${HOME:-}" git -C "$REPO" "$@"
+}
+
+if ! repo_is_worktree=$(git_rev_parse rev-parse --is-inside-work-tree 2>/dev/null); then
   echo "REPO does not look like a git checkout: $REPO" >&2
   exit 2
 fi
+
+if [ "$repo_is_worktree" != "true" ]; then
+  echo "REPO does not look like a git checkout: $REPO" >&2
+  exit 2
+fi
+
+if ! repo_root=$(git_rev_parse rev-parse --show-toplevel 2>/dev/null); then
+  echo "REPO does not look like a git checkout: $REPO" >&2
+  exit 2
+fi
+REPO="$repo_root"
 
 if ! command -v launchctl >/dev/null 2>&1; then
   echo "launchctl is required on macOS" >&2
