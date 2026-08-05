@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -354,6 +355,10 @@ func loadRepoHeartbeatStatus(repo string) *HeartbeatStatus {
 }
 
 func loadLedger(path string) (Ledger, error) {
+	return loadLedgerUnlocked(path)
+}
+
+func loadLedgerUnlocked(path string) (Ledger, error) {
 	var ledger Ledger
 	data, err := os.ReadFile(expandPath(path))
 	if err != nil {
@@ -365,12 +370,202 @@ func loadLedger(path string) (Ledger, error) {
 	if err := json.Unmarshal(data, &ledger); err != nil {
 		return ledger, err
 	}
+	ledger.persistenceSnapshot = append([]byte(nil), data...)
 	return ledger, nil
 }
 
 func saveLedger(path string, ledger *Ledger) error {
-	ledger.UpdatedAt = nowISO()
-	return writeJSON(path, ledger)
+	if ledger == nil {
+		return errors.New("cannot save a nil ledger")
+	}
+	target := expandPath(path)
+	return withPersistenceLock(target, func() error {
+		// A stale writer fails instead of merging unknown command semantics. The
+		// caller must reload and rerun the full operation after this error.
+		// Event append remains caller-owned; atomic ledger+event commits require
+		// changing command call sites outside this task's allowed write set.
+		if len(ledger.persistenceSnapshot) == 0 {
+			return errors.New("ledger must be loaded before saving")
+		}
+		current, err := loadLedgerUnlocked(target)
+		if err != nil {
+			return err
+		}
+		if !bytes.Equal(ledger.persistenceSnapshot, current.persistenceSnapshot) {
+			return fmt.Errorf("ledger changed since it was loaded; reload and retry: %s", target)
+		}
+		ledger.UpdatedAt = nowISO()
+		data, err := ledgerJSONForSave(*ledger, ledger.persistenceSnapshot)
+		if err != nil {
+			return err
+		}
+		if err := writeJSONDataAtomic(target, data); err != nil {
+			return err
+		}
+		ledger.persistenceSnapshot = append([]byte(nil), data...)
+		return nil
+	})
+}
+
+func ledgerJSONForSave(ledger Ledger, original []byte) ([]byte, error) {
+	updated, err := json.MarshalIndent(ledger, "", "  ")
+	if err != nil {
+		return nil, err
+	}
+	updated = append(updated, '\n')
+	if len(original) == 0 {
+		return updated, nil
+	}
+	return preserveUnknownJSONFields(original, updated)
+}
+
+func preserveUnknownJSONFields(original []byte, updated []byte) ([]byte, error) {
+	merged, err := mergeUnknownJSONValue(json.RawMessage(original), json.RawMessage(updated), ledgerJSONLedgerKind)
+	if err != nil {
+		return nil, err
+	}
+	var formatted bytes.Buffer
+	if err := json.Indent(&formatted, merged, "", "  "); err != nil {
+		return nil, err
+	}
+	return append(formatted.Bytes(), '\n'), nil
+}
+
+type ledgerJSONSchema uint8
+
+const (
+	ledgerJSONLedgerKind ledgerJSONSchema = iota
+	campaignJSONKind
+	taskJSONKind
+	budgetJSONKind
+	constraintJSONKind
+	reviewFindingCountsJSONKind
+	routineRunJSONKind
+	misalignmentJSONKind
+	tasksArrayJSONKind
+	routineRunsArrayJSONKind
+	misalignmentArrayJSONKind
+	opaqueObjectJSONKind
+	opaqueArrayJSONKind
+)
+
+func mergeUnknownJSONValue(original json.RawMessage, updated json.RawMessage, kind ledgerJSONSchema) (json.RawMessage, error) {
+	if kind == opaqueObjectJSONKind || kind == opaqueArrayJSONKind {
+		return append(json.RawMessage(nil), updated...), nil
+	}
+
+	var originalObject map[string]json.RawMessage
+	if err := json.Unmarshal(original, &originalObject); err == nil && originalObject != nil {
+		var updatedObject map[string]json.RawMessage
+		if err := json.Unmarshal(updated, &updatedObject); err != nil || updatedObject == nil {
+			return append(json.RawMessage(nil), updated...), nil
+		}
+		for key, originalValue := range originalObject {
+			updatedValue, ok := updatedObject[key]
+			if !ok {
+				if !knownLedgerJSONField(kind, key) {
+					updatedObject[key] = originalValue
+				}
+				continue
+			}
+			mergedValue, err := mergeUnknownJSONValue(originalValue, updatedValue, ledgerJSONChildKind(kind, key))
+			if err != nil {
+				return nil, err
+			}
+			updatedObject[key] = mergedValue
+		}
+		return json.Marshal(updatedObject)
+	}
+
+	var originalArray []json.RawMessage
+	if err := json.Unmarshal(original, &originalArray); err == nil && originalArray != nil {
+		var updatedArray []json.RawMessage
+		if err := json.Unmarshal(updated, &updatedArray); err != nil || updatedArray == nil {
+			return append(json.RawMessage(nil), updated...), nil
+		}
+		limit := len(originalArray)
+		if len(updatedArray) < limit {
+			limit = len(updatedArray)
+		}
+		elementKind := ledgerJSONArrayElementKind(kind)
+		if elementKind == opaqueObjectJSONKind || elementKind == opaqueArrayJSONKind {
+			return append(json.RawMessage(nil), updated...), nil
+		}
+		for index := 0; index < limit; index++ {
+			mergedValue, err := mergeUnknownJSONValue(originalArray[index], updatedArray[index], elementKind)
+			if err != nil {
+				return nil, err
+			}
+			updatedArray[index] = mergedValue
+		}
+		return json.Marshal(updatedArray)
+	}
+
+	return append(json.RawMessage(nil), updated...), nil
+}
+
+func knownLedgerJSONField(kind ledgerJSONSchema, field string) bool {
+	var fields []string
+	switch kind {
+	case ledgerJSONLedgerKind:
+		fields = []string{"version", "projectRoot", "defaultBranch", "remote", "pushPolicy", "dispatchMode", "dispatchNote", "campaign", "maxConcurrency", "createdAt", "updatedAt", "tasks", "routineRuns", "misalignmentEvents"}
+	case campaignJSONKind:
+		fields = []string{"id", "outcome", "authority", "status", "exitCriteria", "remainingPackages", "currentPackageId", "blockedReason", "note", "updatedAt"}
+	case taskJSONKind:
+		fields = []string{"id", "title", "packageId", "threadId", "pendingWorktreeId", "worktree", "branch", "baseCommit", "status", "budget", "writeSet", "gates", "evidence", "constraintStack", "lastObservation", "history"}
+	case budgetJSONKind:
+		fields = []string{"maxRuntimeMinutes", "reviewBudgetMinutes", "note"}
+	case constraintJSONKind:
+		fields = []string{"userInstruction", "constraints", "allowedPaths", "forbiddenPaths", "requiredGates", "evidenceBoundary", "authority", "packageId", "packageSwitchReason"}
+	case reviewFindingCountsJSONKind:
+		fields = []string{"p0", "p1", "p2", "p3", "other"}
+	case routineRunJSONKind:
+		fields = []string{"at", "routineId", "taskId", "packageId", "reviewer", "reportPath", "status", "findingCounts", "evidence", "actionsTaken", "needsHuman", "blockedReason", "nextSuggestedAction"}
+	case misalignmentJSONKind:
+		fields = []string{"at", "category", "source", "taskId", "packageId", "severity", "status", "evidenceLabel", "note", "resolution"}
+	}
+	return containsString(fields, field)
+}
+
+func ledgerJSONChildKind(kind ledgerJSONSchema, field string) ledgerJSONSchema {
+	switch kind {
+	case ledgerJSONLedgerKind:
+		switch field {
+		case "campaign":
+			return campaignJSONKind
+		case "tasks":
+			return tasksArrayJSONKind
+		case "routineRuns":
+			return routineRunsArrayJSONKind
+		case "misalignmentEvents":
+			return misalignmentArrayJSONKind
+		}
+	case taskJSONKind:
+		switch field {
+		case "budget":
+			return budgetJSONKind
+		case "constraintStack":
+			return constraintJSONKind
+		}
+	case routineRunJSONKind:
+		if field == "findingCounts" {
+			return reviewFindingCountsJSONKind
+		}
+	}
+	return opaqueObjectJSONKind
+}
+
+func ledgerJSONArrayElementKind(kind ledgerJSONSchema) ledgerJSONSchema {
+	switch kind {
+	case tasksArrayJSONKind:
+		return taskJSONKind
+	case routineRunsArrayJSONKind:
+		return routineRunJSONKind
+	case misalignmentArrayJSONKind:
+		return misalignmentJSONKind
+	default:
+		return opaqueObjectJSONKind
+	}
 }
 
 func findTaskIndex(tasks []Task, id string) int {

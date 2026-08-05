@@ -3,23 +3,40 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 )
 
 func writeJSON(path string, value any) error {
-	target := expandPath(path)
-	dir := filepath.Dir(target)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
+	return withPersistenceLock(path, func() error {
+		return writeJSONAtomic(path, value)
+	})
+}
+
+func writeJSONAtomic(path string, value any) error {
 	data, err := json.MarshalIndent(value, "", "  ")
 	if err != nil {
 		return err
 	}
 	data = append(data, '\n')
+	return writeJSONDataAtomic(path, data)
+}
+
+// writeJSONDataAtomic flushes the temporary file before replacing the target.
+// It does not sync the parent directory, so it is not a portable power-loss
+// guarantee for the directory entry; replacement relies on os.Rename's
+// platform semantics.
+func writeJSONDataAtomic(path string, data []byte) error {
+	target := expandPath(path)
+	dir := filepath.Dir(target)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
 	tmp, err := os.CreateTemp(dir, "."+filepath.Base(target)+".tmp-*")
 	if err != nil {
 		return err
@@ -35,6 +52,10 @@ func writeJSON(path string, value any) error {
 		_ = tmp.Close()
 		return err
 	}
+	if err := tmp.Sync(); err != nil {
+		_ = tmp.Close()
+		return err
+	}
 	if err := tmp.Chmod(0o644); err != nil {
 		_ = tmp.Close()
 		return err
@@ -47,6 +68,80 @@ func writeJSON(path string, value any) error {
 	}
 	cleanup = false
 	return nil
+}
+
+const (
+	persistenceLockWait       = 5 * time.Second
+	persistenceLockStaleAfter = time.Minute
+	persistenceLockPoll       = 10 * time.Millisecond
+)
+
+type persistenceLock struct {
+	path string
+}
+
+// acquirePersistenceLock uses an atomic exclusive file create instead of a
+// platform-specific file-lock syscall. The lock file is removed only by its
+// owner; an old lock is reported as stale and is never reclaimed automatically
+// because a paused process must not be bypassed safely without a portable
+// process-liveness check.
+func acquirePersistenceLock(path string, wait time.Duration) (*persistenceLock, error) {
+	target := expandPath(path)
+	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+		return nil, err
+	}
+	lockPath := target + ".lock"
+	if wait < 0 {
+		wait = 0
+	}
+	deadline := time.Now().Add(wait)
+	for {
+		lockFile, err := os.OpenFile(lockPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+		if err == nil {
+			if err := lockFile.Close(); err != nil {
+				_ = os.Remove(lockPath)
+				return nil, err
+			}
+			return &persistenceLock{path: lockPath}, nil
+		} else if !errors.Is(err, os.ErrExist) {
+			return nil, err
+		}
+
+		info, err := os.Stat(lockPath)
+		if err == nil && time.Since(info.ModTime()) >= persistenceLockStaleAfter {
+			return nil, fmt.Errorf("stale persistence lock: %s; verify no writer is active, then remove it manually", lockPath)
+		}
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return nil, err
+		}
+		if !time.Now().Before(deadline) {
+			return nil, fmt.Errorf("timed out waiting for persistence lock: %s", lockPath)
+		}
+		time.Sleep(persistenceLockPoll)
+	}
+}
+
+func (lock *persistenceLock) release() error {
+	if lock == nil || lock.path == "" {
+		return nil
+	}
+	if err := os.Remove(lock.path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
+func withPersistenceLock(path string, fn func() error) (err error) {
+	lock, err := acquirePersistenceLock(path, persistenceLockWait)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if releaseErr := lock.release(); err == nil && releaseErr != nil {
+			err = releaseErr
+		}
+	}()
+	return fn()
 }
 
 func writeText(path string, value string) error {
@@ -408,19 +503,31 @@ was dispatched.
 
 func appendEvent(path string, event map[string]any) error {
 	target := expandPath(path)
-	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-		return err
-	}
+	// Repeated execution appends another durable record; event identity and
+	// idempotency remain the caller's responsibility.
 	data, err := json.Marshal(event)
 	if err != nil {
 		return err
 	}
 	data = append(data, '\n')
-	f, err := os.OpenFile(target, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	_, err = f.Write(data)
-	return err
+	return withPersistenceLock(target, func() error {
+		f, err := os.OpenFile(target, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+		if err != nil {
+			return err
+		}
+		written, err := f.Write(data)
+		if err != nil {
+			_ = f.Close()
+			return err
+		}
+		if written != len(data) {
+			_ = f.Close()
+			return io.ErrShortWrite
+		}
+		if err := f.Sync(); err != nil {
+			_ = f.Close()
+			return err
+		}
+		return f.Close()
+	})
 }
