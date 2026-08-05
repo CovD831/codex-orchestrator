@@ -108,6 +108,103 @@ func TestSaveLedgerRequiresLoadedSnapshot(t *testing.T) {
 	}
 }
 
+func TestSaveLedgerPreservesUnknownFieldsAndRejectsRawStaleWriter(t *testing.T) {
+	root := t.TempDir()
+	target := filepath.Join(root, "ledger.json")
+	initial := map[string]any{
+		"version":        1,
+		"projectRoot":    root,
+		"defaultBranch":  "main",
+		"remote":         "origin",
+		"pushPolicy":     "manual",
+		"maxConcurrency": 2,
+		"createdAt":      "created",
+		"updatedAt":      "created",
+		"tasks": []map[string]any{{
+			"id":         "KNOWN",
+			"status":     "active",
+			"baseCommit": "known-base",
+			"futureTaskField": map[string]any{
+				"nested": "keep",
+			},
+		}},
+		"futureField": map[string]any{
+			"nested": "keep",
+		},
+	}
+	if err := writeJSON(target, initial); err != nil {
+		t.Fatal(err)
+	}
+
+	stale, err := loadLedger(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fresh, err := loadLedger(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fresh.Tasks[0].BaseCommit = ""
+	fresh.DispatchMode = "drain"
+	if err := saveLedger(target, &fresh); err != nil {
+		t.Fatal(err)
+	}
+
+	data, err := os.ReadFile(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var preserved map[string]json.RawMessage
+	if err := json.Unmarshal(data, &preserved); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(preserved["futureField"]), `"nested": "keep"`) {
+		t.Fatalf("expected unknown top-level field to survive save, got %s", string(data))
+	}
+	var preservedTasks []map[string]json.RawMessage
+	if err := json.Unmarshal(preserved["tasks"], &preservedTasks); err != nil {
+		t.Fatal(err)
+	}
+	if len(preservedTasks) != 1 || !strings.Contains(string(preservedTasks[0]["futureTaskField"]), `"nested": "keep"`) {
+		t.Fatalf("expected unknown nested field to survive save, got %s", string(data))
+	}
+	if _, ok := preservedTasks[0]["baseCommit"]; ok {
+		t.Fatalf("expected known baseCommit field to remain intentionally cleared, got %s", string(data))
+	}
+
+	var external map[string]json.RawMessage
+	if err := json.Unmarshal(data, &external); err != nil {
+		t.Fatal(err)
+	}
+	external["futureField"] = json.RawMessage(`{"nested":"changed"}`)
+	if err := writeJSON(target, external); err != nil {
+		t.Fatal(err)
+	}
+	stale.DispatchNote = "must not overwrite external unknown-field update"
+	if err := saveLedger(target, &stale); err == nil || !strings.Contains(err.Error(), "changed since it was loaded") {
+		t.Fatalf("expected raw stale-writer conflict, got %v", err)
+	}
+
+	data, err = os.ReadFile(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var after map[string]json.RawMessage
+	if err := json.Unmarshal(data, &after); err != nil {
+		t.Fatal(err)
+	}
+	var futureField map[string]string
+	if err := json.Unmarshal(after["futureField"], &futureField); err != nil {
+		t.Fatal(err)
+	}
+	if futureField["nested"] != "changed" {
+		t.Fatalf("stale save rewrote the external unknown field: %s", string(data))
+	}
+	if _, ok := after["dispatchNote"]; ok {
+		t.Fatalf("stale save unexpectedly wrote known state after conflict: %s", string(data))
+	}
+}
+
 func TestLedgerWriterHelperProcess(t *testing.T) {
 	if os.Getenv("CODEX_LEDGER_HELPER") != "1" {
 		return

@@ -19,16 +19,24 @@ func writeJSON(path string, value any) error {
 }
 
 func writeJSONAtomic(path string, value any) error {
-	target := expandPath(path)
-	dir := filepath.Dir(target)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
 	data, err := json.MarshalIndent(value, "", "  ")
 	if err != nil {
 		return err
 	}
 	data = append(data, '\n')
+	return writeJSONDataAtomic(path, data)
+}
+
+// writeJSONDataAtomic flushes the temporary file before replacing the target.
+// It does not sync the parent directory, so it is not a portable power-loss
+// guarantee for the directory entry; replacement relies on os.Rename's
+// platform semantics.
+func writeJSONDataAtomic(path string, data []byte) error {
+	target := expandPath(path)
+	dir := filepath.Dir(target)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
 	tmp, err := os.CreateTemp(dir, "."+filepath.Base(target)+".tmp-*")
 	if err != nil {
 		return err
