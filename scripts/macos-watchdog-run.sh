@@ -38,6 +38,17 @@ if ! repo_root=$(git_rev_parse rev-parse --show-toplevel 2>/dev/null); then
   echo "REPO does not look like a git checkout: $REPO" >&2
   exit 2
 fi
+
+if ! repo_input_root=$(CDPATH= cd -- "$REPO" 2>/dev/null && pwd -P); then
+  echo "REPO does not look like a git checkout: $REPO" >&2
+  exit 2
+fi
+
+if [ "$repo_input_root" != "$repo_root" ]; then
+  echo "REPO must be the git worktree root: $REPO (worktree root: $repo_root)" >&2
+  exit 2
+fi
+
 REPO="$repo_root"
 
 cd "$REPO"
