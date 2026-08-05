@@ -574,14 +574,11 @@ func cmdRecordRoutineRun(args []string) error {
 		NextSuggestedAction: report.NextSuggestedAction,
 	}
 	ledger.RoutineRuns = append(ledger.RoutineRuns, run)
-	if err := saveLedger(*ledgerPath, &ledger); err != nil {
-		return err
-	}
 	resolvedEvents := *eventsPath
 	if resolvedEvents == "" {
 		resolvedEvents = eventsPathForLedger(*ledgerPath)
 	}
-	if err := appendEvent(resolvedEvents, map[string]any{
+	if err := commitLedgerAndEvents(*ledgerPath, resolvedEvents, &ledger, []map[string]any{{
 		"at":                  now,
 		"type":                "routine-run",
 		"routineId":           report.RoutineID,
@@ -590,7 +587,7 @@ func cmdRecordRoutineRun(args []string) error {
 		"needsHuman":          report.NeedsHuman,
 		"blockedReason":       emptyToNil(report.BlockedReason),
 		"nextSuggestedAction": report.NextSuggestedAction,
-	}); err != nil {
+	}}); err != nil {
 		return err
 	}
 	fmt.Printf("Recorded routine run: %s %s\n", report.RoutineID, report.Status)

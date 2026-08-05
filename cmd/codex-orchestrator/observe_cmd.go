@@ -80,6 +80,7 @@ func reconcileObserveSummary(ledgerPath string, eventsPath string, summary Obser
 		}
 	}
 	now := nowISO()
+	events := make([]map[string]any, 0)
 	for index := range ledger.Tasks {
 		task := &ledger.Tasks[index]
 		if isTerminalStatus(task.Status) || task.Status == "blocked" {
@@ -135,15 +136,13 @@ func reconcileObserveSummary(ledgerPath string, eventsPath string, summary Obser
 			event["pendingWorktreeId"] = task.PendingWorktreeID
 		}
 		task.History = append(task.History, compactEvent(event))
-		if err := appendEvent(eventsPath, event); err != nil {
-			return nil, err
-		}
+		events = append(events, event)
 		report.Updated++
 		report.Actions = append(report.Actions, fmt.Sprintf("%s: %s", task.ID, strings.Join(changes, ", ")))
 	}
 	if report.Updated > 0 {
 		ledger.UpdatedAt = now
-		if err := saveLedger(ledgerPath, &ledger); err != nil {
+		if err := commitLedgerAndEvents(ledgerPath, eventsPath, &ledger, events); err != nil {
 			return nil, err
 		}
 		report.Status = "updated"
