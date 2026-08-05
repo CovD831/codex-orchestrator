@@ -106,14 +106,11 @@ func cmdCampaignSet(args []string) error {
 	}
 	campaign.UpdatedAt = nowISO()
 	ledger.Campaign = &campaign
-	if err := saveLedger(resolvedLedger, &ledger); err != nil {
-		return err
-	}
 	resolvedEvents := *eventsPath
 	if resolvedEvents == "" {
 		resolvedEvents = eventsPathForLedger(resolvedLedger)
 	}
-	if err := appendEvent(resolvedEvents, map[string]any{
+	if err := commitLedgerAndEvents(resolvedLedger, resolvedEvents, &ledger, []map[string]any{{
 		"at":                campaign.UpdatedAt,
 		"type":              "campaign",
 		"status":            campaign.Status,
@@ -121,7 +118,7 @@ func cmdCampaignSet(args []string) error {
 		"currentPackageId":  campaign.CurrentPackageID,
 		"remainingPackages": campaign.RemainingPackages,
 		"note":              campaign.Note,
-	}); err != nil {
+	}}); err != nil {
 		return err
 	}
 	result := map[string]any{

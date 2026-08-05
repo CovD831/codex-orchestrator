@@ -8,7 +8,9 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -98,6 +100,11 @@ func acquirePersistenceLock(path string, wait time.Duration) (*persistenceLock, 
 	for {
 		lockFile, err := os.OpenFile(lockPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 		if err == nil {
+			if _, err := lockFile.WriteString(strconv.Itoa(os.Getpid()) + "\n"); err != nil {
+				_ = lockFile.Close()
+				_ = os.Remove(lockPath)
+				return nil, err
+			}
 			if err := lockFile.Close(); err != nil {
 				_ = os.Remove(lockPath)
 				return nil, err
@@ -109,6 +116,13 @@ func acquirePersistenceLock(path string, wait time.Duration) (*persistenceLock, 
 
 		info, err := os.Stat(lockPath)
 		if err == nil && time.Since(info.ModTime()) >= persistenceLockStaleAfter {
+			if ownerAlive, known := persistenceLockOwnerAlive(lockPath); known && !ownerAlive {
+				if err := os.Remove(lockPath); err == nil || errors.Is(err, os.ErrNotExist) {
+					continue
+				} else {
+					return nil, err
+				}
+			}
 			return nil, fmt.Errorf("stale persistence lock: %s; verify no writer is active, then remove it manually", lockPath)
 		}
 		if err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -119,6 +133,28 @@ func acquirePersistenceLock(path string, wait time.Duration) (*persistenceLock, 
 		}
 		time.Sleep(persistenceLockPoll)
 	}
+}
+
+func persistenceLockOwnerAlive(lockPath string) (alive bool, known bool) {
+	data, err := os.ReadFile(lockPath)
+	if err != nil {
+		return false, false
+	}
+	pid, err := strconv.Atoi(strings.TrimSpace(string(data)))
+	if err != nil || pid <= 0 {
+		return false, false
+	}
+	process, err := os.FindProcess(pid)
+	if err != nil {
+		return false, true
+	}
+	if err := process.Signal(syscall.Signal(0)); err == nil {
+		return true, true
+	}
+	if errors.Is(err, os.ErrProcessDone) {
+		return false, true
+	}
+	return false, false
 }
 
 func (lock *persistenceLock) release() error {

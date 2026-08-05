@@ -355,7 +355,22 @@ func loadRepoHeartbeatStatus(repo string) *HeartbeatStatus {
 }
 
 func loadLedger(path string) (Ledger, error) {
-	return loadLedgerUnlocked(path)
+	target, err := absolutePersistencePath(path)
+	if err != nil {
+		return Ledger{}, err
+	}
+	var ledger Ledger
+	if err := withPersistenceLock(target, func() error {
+		if err := recoverPendingPersistenceTransactionLocked(target); err != nil {
+			return err
+		}
+		var err error
+		ledger, err = loadLedgerUnlocked(target)
+		return err
+	}); err != nil {
+		return Ledger{}, err
+	}
+	return ledger, nil
 }
 
 func loadLedgerUnlocked(path string) (Ledger, error) {
@@ -382,8 +397,8 @@ func saveLedger(path string, ledger *Ledger) error {
 	return withPersistenceLock(target, func() error {
 		// A stale writer fails instead of merging unknown command semantics. The
 		// caller must reload and rerun the full operation after this error.
-		// Event append remains caller-owned; atomic ledger+event commits require
-		// changing command call sites outside this task's allowed write set.
+		// Callers that also emit an event must use commitLedgerAndEvents so the
+		// snapshot and audit record share one recoverable commit boundary.
 		if len(ledger.persistenceSnapshot) == 0 {
 			return errors.New("ledger must be loaded before saving")
 		}

@@ -842,10 +842,7 @@ func recordExternalReviewRun(ledgerPath string, report ExternalReviewReport) err
 		run.TaskID = report.TaskIDs[0]
 	}
 	ledger.RoutineRuns = append(ledger.RoutineRuns, run)
-	if err := saveLedger(ledgerPath, &ledger); err != nil {
-		return err
-	}
-	return appendEvent(eventsPathForLedger(ledgerPath), map[string]any{
+	return commitLedgerAndEvents(ledgerPath, eventsPathForLedger(ledgerPath), &ledger, []map[string]any{{
 		"at":         run.At,
 		"type":       "external-review",
 		"status":     run.Status,
@@ -854,7 +851,7 @@ func recordExternalReviewRun(ledgerPath string, report ExternalReviewReport) err
 		"reportPath": run.ReportPath,
 		"findings":   reviewFindingSummary(run.FindingCounts),
 		"note":       run.NextSuggestedAction,
-	})
+	}})
 }
 
 func validateReviewFindingCounts(counts ReviewFindingCounts) error {

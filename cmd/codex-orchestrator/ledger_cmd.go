@@ -47,19 +47,16 @@ func cmdInit(args []string) error {
 		UpdatedAt:      now,
 		Tasks:          []Task{},
 	}
-	if err := writeJSON(*ledgerPath, ledger); err != nil {
-		return err
-	}
 	resolvedEvents := *eventsPath
 	if resolvedEvents == "" {
 		resolvedEvents = eventsPathForLedger(*ledgerPath)
 	}
-	if err := appendEvent(resolvedEvents, map[string]any{
+	if err := commitLedgerAndEvents(*ledgerPath, resolvedEvents, &ledger, []map[string]any{{
 		"at":     now,
 		"type":   "init",
 		"status": "created",
 		"ledger": *ledgerPath,
-	}); err != nil {
+	}}); err != nil {
 		return err
 	}
 	if *writeTemplates {
@@ -155,9 +152,6 @@ func cmdRunModeSet(args []string) error {
 	if mode == "active" && ledger.DispatchNote == "" {
 		ledger.DispatchNote = ""
 	}
-	if err := saveLedger(resolvedLedger, &ledger); err != nil {
-		return err
-	}
 	resolvedEvents := *eventsPath
 	if resolvedEvents == "" {
 		resolvedEvents = eventsPathForLedger(resolvedLedger)
@@ -171,7 +165,7 @@ func cmdRunModeSet(args []string) error {
 	if ledger.DispatchNote != "" {
 		event["note"] = ledger.DispatchNote
 	}
-	if err := appendEvent(resolvedEvents, event); err != nil {
+	if err := commitLedgerAndEvents(resolvedLedger, resolvedEvents, &ledger, []map[string]any{event}); err != nil {
 		return err
 	}
 	result := map[string]any{
@@ -314,14 +308,11 @@ func cmdDispatchReconcile(args []string) error {
 		event["pendingWorktreeId"] = task.PendingWorktreeID
 	}
 	task.History = append(task.History, compactEvent(event))
-	if err := saveLedger(resolvedLedger, &ledger); err != nil {
-		return err
-	}
 	resolvedEvents := *eventsPath
 	if resolvedEvents == "" {
 		resolvedEvents = eventsPathForLedger(resolvedLedger)
 	}
-	if err := appendEvent(resolvedEvents, event); err != nil {
+	if err := commitLedgerAndEvents(resolvedLedger, resolvedEvents, &ledger, []map[string]any{event}); err != nil {
 		return err
 	}
 	dispatch := DispatchResult{
@@ -501,9 +492,6 @@ func recordLedgerTask(opts RecordTaskOptions) (TaskRecordResult, error) {
 		task.History[0]["packageSwitchReason"] = task.ConstraintStack.PackageSwitchReason
 	}
 	ledger.Tasks = append(ledger.Tasks, task)
-	if err := saveLedger(opts.LedgerPath, &ledger); err != nil {
-		return TaskRecordResult{}, err
-	}
 	resolvedEvents := opts.EventsPath
 	if resolvedEvents == "" {
 		resolvedEvents = eventsPathForLedger(opts.LedgerPath)
@@ -529,7 +517,7 @@ func recordLedgerTask(opts RecordTaskOptions) (TaskRecordResult, error) {
 	if task.Budget != nil {
 		event["budget"] = task.Budget
 	}
-	if err := appendEvent(resolvedEvents, event); err != nil {
+	if err := commitLedgerAndEvents(opts.LedgerPath, resolvedEvents, &ledger, []map[string]any{event}); err != nil {
 		return TaskRecordResult{}, err
 	}
 	return TaskRecordResult{Task: task, LedgerPath: opts.LedgerPath, EventsPath: resolvedEvents}, nil
@@ -624,10 +612,11 @@ func cmdAppendEvent(args []string) error {
 	if resolvedEvents == "" {
 		resolvedEvents = eventsPathForLedger(*ledgerPath)
 	}
-	if err := appendEvent(resolvedEvents, event); err != nil {
-		return err
-	}
-	if *taskID != "" {
+	if *taskID == "" {
+		if err := appendEvent(resolvedEvents, event); err != nil {
+			return err
+		}
+	} else {
 		task := &ledger.Tasks[taskIndex]
 		if *status != "" {
 			task.Status = *status
@@ -647,7 +636,7 @@ func cmdAppendEvent(args []string) error {
 			"note":   *note,
 		}
 		task.History = append(task.History, compactEvent(event))
-		if err := saveLedger(*ledgerPath, &ledger); err != nil {
+		if err := commitLedgerAndEvents(*ledgerPath, resolvedEvents, &ledger, []map[string]any{event}); err != nil {
 			return err
 		}
 	}
@@ -716,14 +705,11 @@ func cmdMisalignmentRecord(args []string) error {
 		}
 	}
 	ledger.MisalignmentEvents = append(ledger.MisalignmentEvents, event)
-	if err := saveLedger(resolvedLedger, &ledger); err != nil {
-		return err
-	}
 	resolvedEvents := *eventsPath
 	if resolvedEvents == "" {
 		resolvedEvents = eventsPathForLedger(resolvedLedger)
 	}
-	if err := appendEvent(resolvedEvents, map[string]any{
+	if err := commitLedgerAndEvents(resolvedLedger, resolvedEvents, &ledger, []map[string]any{{
 		"at":            event.At,
 		"type":          "misalignment",
 		"category":      event.Category,
@@ -735,7 +721,7 @@ func cmdMisalignmentRecord(args []string) error {
 		"evidenceLabel": event.EvidenceLabel,
 		"note":          event.Note,
 		"resolution":    emptyToNil(event.Resolution),
-	}); err != nil {
+	}}); err != nil {
 		return err
 	}
 	result := map[string]any{
